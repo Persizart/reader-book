@@ -1,7 +1,6 @@
 import { isReaderAdmin, adminAccount, verifyAdmin } from './utils/admin';
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { motion } from 'motion/react';
-import { dummyBooks } from './utils/dummyData';
 import { Book, Chapter, FEATURES_CONFIG, SubscriptionPlanType, UserProfile } from './types';
 import Navbar from './components/Navbar';
 const HomeView = lazy(() => import('./components/HomeView'));
@@ -59,6 +58,7 @@ export default function App() {
 
   const userRole = isReaderAdmin(currentUser) ? 'admin' : 'leitor';
 
+  const [bookLoadError, setBookLoadError] = useState(false);
   const [books, setBooks] = useState<Book[]>([]);
   const [isBooksLoading, setIsBooksLoading] = useState<boolean>(true);
   const [isQuotaExceeded, setIsQuotaExceeded] = useState(() => {
@@ -600,6 +600,7 @@ export default function App() {
   };
 
   const loadBooks = async (userObject?: User | null) => {
+    setBookLoadError(false);
     setIsBooksLoading(true);
     const activeUser = userObject !== undefined ? userObject ?? null : currentUser;
     try {
@@ -614,18 +615,12 @@ export default function App() {
       }
 
       if (activeUser !== auth.currentUser) return;
-      if (merged.length > 0) {
-        setBooks(merged);
-
-        setIsBooksLoading(false);
-        return;
-      }
+      setBooks(merged);
     } catch (err) {
+      if (activeUser !== auth.currentUser) return;
       console.warn(err);
+      setBookLoadError(true);
     }
-
-    if (activeUser !== auth.currentUser) return;
-    setBooks(dummyBooks);
     setIsBooksLoading(false);
   };
 
@@ -856,15 +851,12 @@ export default function App() {
     }
 
     requestConfirmation(
-      "Confirmar Exclusão de Obra",
+      "Excluir obra?",
       `Deseja mesmo excluir o livro "${matchBook.title}" permanentemente? Esta ação removerá a obra e todos os seus capítulos de forma irreversível!`,
       async () => {
-        const filtered = books.filter((b) => b.id !== id);
-
-
         try {
           await deleteBookFirestore(id);
-          saveBooksList(filtered);
+          setBooks(prev => prev.filter(b => b.id !== id));
         } catch (e) {
           alert("Não foi possível excluir a obra.");
           return;
@@ -1247,6 +1239,12 @@ export default function App() {
         onOpenSubscription={() => setIsSubscriptionModalOpen(true)}
         notificationCount={notificationCount}
       />
+      {bookLoadError && (
+        <div role="alert" className="mx-auto p-4 text-center">
+          Não foi possível carregar o acervo.
+          <button onClick={() => loadBooks(auth.currentUser)} className="ml-2 underline">Tentar novamente</button>
+        </div>
+      )}
       {currentUser && adminAccount(currentUser) && !currentUser.emailVerified && (
         <div className="mx-auto mt-4 max-w-xl rounded-lg border border-amber-400/40 p-4 text-center" role="status">
           <p>Confirme seu e-mail para acessar o Painel Admin. Se já confirmou, clique abaixo para atualizar o acesso.</p>
@@ -1328,6 +1326,7 @@ export default function App() {
             onAddChapter={() => handleOpenNewChapterModal(currentBook.id)}
             onEditChapter={(idx) => handleOpenEditChapterModal(currentBook.id, idx)}
             onDeleteChapter={(idx) => handleDeleteChapter(currentBook.id, idx)}
+            onDeleteBook={() => handleDeleteBook(currentBook.id)}
             onEditBook={() => handleOpenEditBookModal(currentBook)}
             userRole={userRole}
             currentUser={currentUser}
@@ -1521,7 +1520,7 @@ export default function App() {
                 className="px-4 py-2 bg-red-650 hover:bg-red-750 text-white rounded-lg text-xs font-semibold font-sans transition cursor-pointer"
                 id="btn-confirm-ok"
               >
-                Confirmar
+                {confirmState.title === "Excluir obra?" ? "Excluir obra" : "Confirmar"}
               </button>
             </div>
           </motion.div>

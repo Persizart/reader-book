@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { 
-  ArrowLeft, BookOpen, Edit3, Trash2, Plus, Play, Calendar, Star, Globe, 
+  ArrowLeft, BookOpen, Edit3, Trash2, Plus, Play, Star, Globe,
   Lock, Heart, Bookmark, Download, Tag, Coins, LockKeyhole, AlertCircle, 
   Sparkles, TrendingUp, ShieldAlert, Check, FileText 
 } from 'lucide-react';
@@ -22,6 +22,7 @@ interface BookDetailViewProps {
   onEditChapter: (chapterIdx: number) => void;
   onDeleteChapter: (chapterIdx: number) => void;
   onEditBook: () => void;
+  onDeleteBook: () => void;
   userRole: 'admin' | 'leitor';
   currentUser: any;
   onLoginTrigger: () => void;
@@ -39,6 +40,7 @@ export default function BookDetailView({
   onEditChapter,
   onDeleteChapter,
   onEditBook,
+  onDeleteBook,
   userRole,
   currentUser,
   onLoginTrigger,
@@ -503,18 +505,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
   const favoriteCount = interactions.filter(i => i.type === 'favorite').length;
   const saveCount = interactions.filter(i => i.type === 'save').length;
 
-  const formatDate = (isoStr: string) => {
-    try {
-      return new Date(isoStr).toLocaleDateString('pt-BR', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      });
-    } catch {
-      return 'N/A';
-    }
-  };
-
   const totalWords = chapters.reduce((sum, ch) => sum + (ch.wordCount || 0), 0);
   const estReadingTime = Math.ceil(totalWords / 200);
 
@@ -554,6 +544,12 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
               >
                 <Edit3 className="w-3.5 h-3.5 text-[#CBB26A]" />
                 <span>Editar metadados</span>
+              </button>
+            )}
+            {userRole === 'admin' && (
+              <button type="button" onClick={onDeleteBook} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-red-500/30 px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/10 cursor-pointer">
+                <Trash2 className="h-4 w-4" />
+                Excluir obra
               </button>
             )}
           </div>
@@ -613,16 +609,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
               </p>
             )}
 
-            <div className="flex items-center justify-center md:justify-start gap-4 text-xs text-gray-400 mt-2 mb-4">
-              <span className="flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-[#CBB26A]" />
-                <span>Criado em: {formatDate(book.createdAt)}</span>
-              </span>
-              <span className="flex items-center gap-1 text-sky-400 font-mono font-bold">
-                <TrendingUp className="w-3.5 h-3.5" />
-                <span>{(book.viewsCount || 0).toLocaleString()} views</span>
-              </span>
-            </div>
 
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 mb-5 select-none" id="premium-export-downloads">
               <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider block mr-1">Baixar Digital:</span>

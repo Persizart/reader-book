@@ -72,7 +72,7 @@ export default function AdminView({
 
   const [comments, setComments] = useState<any[]>([]);
   const [loadingComments, setLoadingComments] = useState(false);
-  const [filterAllBooksActive, setFilterAllBooksActive] = useState(false);
+  const [filterAllBooksActive, setFilterAllBooksActive] = useState(!!isAdmin);
 
   const [notifTitle, setNotifTitle] = useState('');
   const [notifContent, setNotifContent] = useState('');
@@ -245,7 +245,7 @@ export default function AdminView({
     );
   });
 
-  const baseAdminBooks = filterAllBooksActive ? books : myBooks;
+  const baseAdminBooks = isAdmin && filterAllBooksActive ? books : myBooks;
   const filteredAdminBooks = baseAdminBooks.filter((b) => {
     const term = searchBooksQuery.toLowerCase().trim();
     if (!term) return true;
@@ -992,9 +992,9 @@ export default function AdminView({
                 </div>
                 <div>
                   <h4 className="font-serif font-bold text-sm text-white flex items-center gap-2">
-                    Super-Herói Moderador Ativado
+                    Moderação de obras
                   </h4>
-                  <p className="text-xs text-gray-400 mt-0.5 font-sans">Alternar o escopo de visualização para moderar, gerenciar e editar TODAS as histórias criadas por outros escritores no banco de dados.</p>
+                  <p className="text-xs text-gray-400 mt-0.5 font-sans">O acervo global inclui as obras públicas e seus próprios rascunhos.</p>
                 </div>
               </div>
 
@@ -1007,7 +1007,7 @@ export default function AdminView({
                 }`}
               >
                 {filterAllBooksActive ? <CheckCircle className="w-3.5 h-3.5" /> : <Activity className="w-3.5 h-3.5" />}
-                <span>{filterAllBooksActive ? "Visualizando ACERVO GLOBAL" : "Visualizar APENAS MEUS LIVROS"}</span>
+                <span>{filterAllBooksActive ? "Ver só minhas obras" : "Ver acervo global"}</span>
               </button>
             </div>
           )}
@@ -1168,10 +1168,10 @@ export default function AdminView({
                             e.stopPropagation();
                             onDeleteBook(b.id);
                           }}
-                          className="p-1.5 border border-[#2D3139] hover:bg-red-950/45 text-red-400 rounded transition cursor-pointer"
-                          title="Apagar esta obra"
+                          className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-semibold border border-red-500/30 hover:bg-red-950/45 text-red-400 rounded transition cursor-pointer"
+                          aria-label={`Excluir obra: ${b.title}`}
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3 h-3" /> Excluir obra
                         </button>
                       </div>
                     </div>

@@ -346,11 +346,11 @@ export default function HomeView({
               <BookOpen className="w-8 h-8 text-[#CBB26A] opacity-80" />
             </div>
             <h2 className="font-serif text-xl font-bold text-[#E2E8F0]">
-              {publicBooks.length === 0 ? 'Nenhuma publicação pública na plataforma' : 'Nenhuma história encontrada'}
+              {publicBooks.length === 0 ? 'Ainda não há livros publicados' : 'Nenhuma história encontrada'}
             </h2>
             <p className="mt-2 text-[#A0AEC0] text-sm max-w-md mx-auto leading-relaxed">
               {publicBooks.length === 0 
-                ? 'Todos os autores ainda possuem rascunhos privados ou nenhuma obra foi publicada na nuvem de acervo geral.'
+                ? 'As obras aparecerão aqui assim que os autores as publicarem.'
                 : 'Nenhuma história corresponde aos seus termos de pesquisa. Tente buscar por outros gêneros ou limpar o campo.'}
             </p>
 
