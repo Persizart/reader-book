@@ -15,7 +15,6 @@ import { db } from "./src/db/index.ts";
 import { users, books, bookComments, userInteractions, notifications } from "./src/db/schema.ts";
 import { eq, and, desc } from "drizzle-orm";
 
-// Load environment variables in development
 dotenv.config();
 
 const ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({
@@ -104,7 +103,6 @@ interface EpubChapter {
 async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: EpubChapter[] }> {
   const zip = await JSZip.loadAsync(buffer);
   
-  // 1. Read META-INF/container.xml to find .opf file path, case/backslash insensitive
   const containerKey = Object.keys(zip.files).find(
     k => k.toLowerCase().replace(/\\/g, '/') === "meta-inf/container.xml"
   );
@@ -136,14 +134,12 @@ async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: Epu
     throw new Error(`Não foi possível ler o arquivo OPF em: ${opfPath}`);
   }
   
-  // 2. Parse OPF file to get Metadata (Title)
   let title = "Livro EPUB";
   const titleMatch = opfXml.match(/<dc:title[^>]*>([\s\S]*?)<\/dc:title>/i) || opfXml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   if (titleMatch) {
     title = titleMatch[1].replace(/<[^>]+>/g, '').trim();
   }
   
-  // 3. Parse OPF file for manifest items (highly robust matcher)
   const manifestItems: Record<string, { href: string; mediaType: string }> = {};
   const itemMatches = opfXml.match(/<item\s+[\s\S]*?>/gi) || [];
   for (const tag of itemMatches) {
@@ -158,7 +154,6 @@ async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: Epu
     }
   }
   
-  // 4. Parse OPF file spine to get sequential reading order
   const spinalItemrefs: string[] = [];
   const spineMatches = opfXml.match(/<itemref\s+[\s\S]*?>/gi) || [];
   for (const tag of spineMatches) {
@@ -168,16 +163,13 @@ async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: Epu
     }
   }
   
-  // 5. Load and extract text/title from each sequential XHTML document
   const chapters: EpubChapter[] = [];
   for (const [index, idref] of spinalItemrefs.entries()) {
     const item = manifestItems[idref];
     if (!item) continue;
     
-    // Support files with query parameters or hash anchors
     const cleanHref = decodeURIComponent(item.href.split('#')[0].split('?')[0]);
     
-    // Only parse XHTML/HTML content documents
     const isHtml = 
       (item.mediaType && item.mediaType.includes('xhtml')) || 
       (item.mediaType && item.mediaType.includes('html')) || 
@@ -187,10 +179,8 @@ async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: Epu
       cleanHref.endsWith('.xml');
 
     if (isHtml) {
-      // Resolve path
       const contentPath = normalizePath(opfDir + cleanHref);
       
-      // Find fileEntry using finding function to support case-insensitive and prefix issues
       let fileEntry = zip.file(contentPath) || zip.file(contentPath.replace(/^\//, ''));
       if (!fileEntry) {
         const normalizedTarget = contentPath.toLowerCase().replace(/\\/g, '/');
@@ -214,7 +204,6 @@ async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: Epu
       const htmlContent = await fileEntry.async("string");
       if (!htmlContent) continue;
       
-      // Extract title: from <h1>, <h2>, <h3> or <title>, or fallback to generic "Capítulo N"
       let chapterTitle = '';
       const h1Match = htmlContent.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
       const h2Match = htmlContent.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
@@ -236,7 +225,6 @@ async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: Epu
         chapterTitle = titleTagMatch[1].replace(/<[^>]+>/g, '').trim();
       }
       
-      // Clean HTML tags and entities from title
       if (chapterTitle) {
         chapterTitle = chapterTitle
           .replace(/<[^>]+>/g, '')
@@ -255,24 +243,21 @@ async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: Epu
         chapterTitle = `Capítulo ${index + 1}`;
       }
       
-      // Strip tags to get clean plain text
       let bodyText = htmlContent;
       const bodyMatch = htmlContent.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
       if (bodyMatch) {
         bodyText = bodyMatch[1];
       }
       
-      // Remove scripts, styles
       bodyText = bodyText.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
       bodyText = bodyText.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '');
       
-      // Replace tags with spacing/newlines and strip rest of tags
       let plainText = bodyText
         .replace(/<\/p>/gi, '\n\n')
         .replace(/<br\s*\/?>/gi, '\n')
         .replace(/<\/div>/gi, '\n')
         .replace(/<\/h[1-6]>/gi, '\n\n')
-        .replace(/<[^>]+>/g, '') // remove all tags
+        .replace(/<[^>]+>/g, '')
         .replace(/&nbsp;/g, ' ')
         .replace(/&amp;/g, '&')
         .replace(/&lt;/g, '<')
@@ -288,7 +273,7 @@ async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: Epu
         .replace(/&ordm;/g, 'º')
         .replace(/&orda;/g, 'ª')
         .replace(/\r\n/g, '\n')
-        .replace(/\n\s*\n\s*\n+/g, '\n\n') // clean up multiple blank lines
+        .replace(/\n\s*\n\s*\n+/g, '\n\n')
         .trim();
         
       if (plainText.length > 5) {
@@ -302,7 +287,6 @@ async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: Epu
     }
   }
 
-  // Backup absolute scan in case the spinal reading order returned 0 readable chapters
   if (chapters.length === 0) {
     console.warn("[EPUB Parser] Nenhuma seção de leitura detectada na manifest/spine. Executando varredura integral de arquivos HTML no repositório ZIP...");
     const keys = Object.keys(zip.files).sort();
@@ -357,7 +341,6 @@ async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: Epu
           bodyText = bodyMatch[1];
         }
         
-        // Clean stylesheets/scripts
         bodyText = bodyText.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
         bodyText = bodyText.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '');
         
@@ -376,7 +359,6 @@ async function parseEpub(buffer: Buffer): Promise<{ title: string; chapters: Epu
           
         if (plainText.length > 10) {
           const words = plainText.split(/\s+/).filter(Boolean).length;
-          // Avoid tiny placeholder fragments
           if (words > 10) {
             chapters.push({
               title: chapterTitle,
@@ -397,18 +379,12 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  // Middleware for JSON request body parsing with extended size limits to prevent 413 Payload Too Large
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ limit: '50mb', extended: true }));
   
-  // Middleware for file upload
   app.use(fileUpload());
 
-  // ==========================================
-  // CLOUD SQL DATABASE MIGRATION SYSTEM ENDPOINTS
-  // ==========================================
 
-  // --- Users Endpoints ---
   app.get("/api/db/users", async (req, res) => {
     try {
       const allUsers = await db.select().from(users).orderBy(desc(users.createdAt));
@@ -440,7 +416,6 @@ async function startServer() {
         return res.status(400).json({ error: "Missing user profile data or uid" });
       }
 
-      // Upsert using insert...onConflictDoUpdate
       const result = await db.insert(users)
         .values({
           uid: profile.id,
@@ -505,7 +480,6 @@ async function startServer() {
         return res.status(400).json({ error: "Missing update payload" });
       }
 
-      // Convert clean camelCase payload fields into database set values
       const dbUpdate: Record<string, any> = {};
       if (updatedProfile.email !== undefined) dbUpdate.email = updatedProfile.email;
       if (updatedProfile.displayName !== undefined) dbUpdate.displayName = updatedProfile.displayName;
@@ -542,7 +516,6 @@ async function startServer() {
     }
   });
 
-  // --- Books Endpoints ---
   app.get("/api/db/books", async (req, res) => {
     try {
       const { creatorId, isPublic } = req.query;
@@ -563,7 +536,6 @@ async function startServer() {
         allBooks = await queryBuilder;
       }
 
-      // Sort by creation date in memory or on DB
       allBooks.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
       res.json(allBooks);
@@ -594,7 +566,6 @@ async function startServer() {
         return res.status(400).json({ error: "Missing book payload or unique ID" });
       }
 
-      // Safe robust casting to preserve PostgreSQL types perfectly
       const cleanBook = {
         id: String(book.id),
         title: String(book.title || 'Sem Título'),
@@ -697,7 +668,6 @@ async function startServer() {
     }
   });
 
-  // --- Interactions Endpoints ---
   app.get("/api/db/interactions", async (req, res) => {
     try {
       const { userId, bookId } = req.query;
@@ -766,11 +736,9 @@ async function startServer() {
     }
   });
 
-  // --- Comments Endpoints ---
   app.get("/api/db/comments/all", async (req, res) => {
     try {
       const results = await db.select().from(bookComments);
-      // Sort by createdAt desc inside Postgres of in memory
       results.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       res.json(results);
     } catch (error) {
@@ -854,7 +822,6 @@ async function startServer() {
     }
   });
 
-  // --- Notifications Endpoints ---
   app.get("/api/db/notifications", async (req, res) => {
     try {
       const results = await db.select().from(notifications);
@@ -912,8 +879,6 @@ async function startServer() {
     }
   });
 
-  // --- Existing Routes ---
-  // API Route: Parse EPUB Book file and extract chapters
   app.post("/api/parse-epub", async (req, res) => {
     try {
       if (!req.files || !req.files.file) {
@@ -936,7 +901,6 @@ async function startServer() {
     }
   });
 
-  // API Route: Proxy for PDF to fix CORS
   app.get("/api/pdf-proxy", async (req, res) => {
     const { url } = req.query;
     if (!url || typeof url !== 'string') {
@@ -952,7 +916,6 @@ async function startServer() {
     }
   });
 
-  // API Route: Check payment system status / credentials with actual token validation (Stripe / Mercado Pago)
   app.get("/api/payment-status", async (req, res) => {
     const stripeToken = process.env.STRIPE_SECRET_KEY;
     const mpToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
@@ -1023,7 +986,6 @@ async function startServer() {
     }
   });
 
-  // API Route: Create Checkout Session (Stripe / Mercado Pago)
   app.post("/api/create-checkout-session", async (req, res) => {
     try {
       const { userId, email, type, months, bookId, bookTitle, price, origin: clientOrigin } = req.body;
@@ -1055,7 +1017,6 @@ async function startServer() {
       const protocol = req.protocol;
       const baseOrigin = clientOrigin || `${protocol}://${host}`;
 
-      // --- STRIPE INTEGRATION (PREFERRED IF KEY PROVIDED) ---
       const hasStripe = !!process.env.STRIPE_SECRET_KEY;
       if (hasStripe) {
         try {
@@ -1139,7 +1100,6 @@ async function startServer() {
         }
       }
 
-      // --- MERCADO PAGO INTEGRATION ---
       const mpAccessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
       if (!mpAccessToken) {
         return res.status(500).json({
@@ -1155,8 +1115,6 @@ async function startServer() {
         if (type === "subscription") {
           console.log("Iniciando criação de assinatura recorrente (Preapproval) no Mercado Pago:", { name: sessionName, price });
 
-          // Mercado Pago's subscription (Preapproval) requires a payer email.
-          // We use the user's logged email if passed (so it matches their payment account), otherwise a generated one.
           const payerEmail = (email && email.includes("@")) 
             ? email 
             : `${userId.substring(0, 10)}@live-reader-mp.com`;
@@ -1213,7 +1171,6 @@ async function startServer() {
             }
           });
 
-          // init_point é o link de checkout do Mercado Pago
           const checkoutUrl = response.data.init_point;
           const preferenceId = response.data.id;
 
@@ -1234,7 +1191,6 @@ async function startServer() {
     }
   });
 
-  // API Route: Verify a specific Checkout Session to confirm real payment status
   app.post("/api/verify-checkout-session", async (req, res) => {
     try {
       const { sessionId, type } = req.body;
@@ -1242,7 +1198,6 @@ async function startServer() {
         return res.status(400).json({ error: "O parâmetro sessionId é obrigatório." });
       }
 
-      // --- STRIPE VERIFICATION ---
       if (sessionId.startsWith("cs_") || (process.env.STRIPE_SECRET_KEY && !sessionId.toString().includes("-"))) {
         try {
           const stripe = getStripe();
@@ -1267,13 +1222,11 @@ async function startServer() {
         }
       }
 
-      // --- MERCADO PAGO VERIFICATION ---
       const mpAccessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
       if (!mpAccessToken) {
         return res.status(500).json({ error: "Chave de acesso do Mercado Pago não configurada no servidor." });
       }
 
-      // Try verifying the Preapproval subscription first if it's a subscription or has corresponding ID
       if (type === "subscription" || sessionId.toString().includes("-")) {
         try {
           console.log(`Mercado Pago: Verificando status da pré-aprovação/assinatura recorrente: ${sessionId}`);
@@ -1306,7 +1259,6 @@ async function startServer() {
         const results = paymentsRes.data?.results || [];
         console.log(`Mercado Pago: Encontrados ${results.length} pagamentos para a preferência.`);
 
-        // Um pagamento está aprovado se o status for "approved"
         const isPaid = results.some((p: any) => p.status === "approved");
 
         if (isPaid) {
@@ -1329,7 +1281,6 @@ async function startServer() {
     }
   });
 
-  // API Route: Cancel a recurring subscription (Stripe / Mercado Pago)
   app.post("/api/cancel-subscription", async (req, res) => {
     try {
       const { subscriptionId } = req.body;
@@ -1337,7 +1288,6 @@ async function startServer() {
         return res.status(400).json({ error: "O parâmetro subscriptionId é obrigatório." });
       }
 
-      // --- STRIPE CANCELLATION ---
       if (subscriptionId.startsWith("cs_") || subscriptionId.startsWith("sub_") || (!subscriptionId.includes("-") && process.env.STRIPE_SECRET_KEY)) {
         try {
           const stripe = getStripe();
@@ -1369,7 +1319,6 @@ async function startServer() {
         }
       }
 
-      // --- MERCADO PAGO CANCELLATION ---
       const mpAccessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
       if (!mpAccessToken) {
         return res.status(500).json({ error: "Chave de acesso do Mercado Pago não configurada no servidor." });
@@ -1396,7 +1345,6 @@ async function startServer() {
     }
   });
 
-  // API Route: List ElevenLabs voices (dynamic + fallback)
   app.get("/api/voices", async (req, res) => {
     try {
       const elevenlabs = getElevenLabs();
@@ -1416,7 +1364,6 @@ async function startServer() {
     }
   });
 
-  // API Route: Generate ElevenLabs Text-to-Speech audio
   app.post("/api/tts", async (req, res) => {
     try {
       const { text, voiceId } = req.body;
@@ -1444,7 +1391,7 @@ async function startServer() {
       try {
         audioResponse = await elevenlabs.textToSpeech.convert(activeVoiceId, {
           text: text,
-          modelId: "eleven_multilingual_v2", // Multilingual v2 supports amazing Brazilian Portuguese
+          modelId: "eleven_multilingual_v2",
           outputFormat: "mp3_44100_128"
         });
       } catch (innerError: any) {
@@ -1460,10 +1407,9 @@ async function startServer() {
           errorMsg.toLowerCase().includes("free users cannot use library voices");
 
         if (isFreePlanRestriction) {
-          // Fall back gracefully to standard pre-made voices that are allowed on free accounts
-          let fallbackVoiceId = "jBpfuIE2acHA8zU7ThTy"; // Standard Gigi
+          let fallbackVoiceId = "jBpfuIE2acHA8zU7ThTy";
           if (activeVoiceId === "WrT2M515LQuE5m5EYh0W") {
-            fallbackVoiceId = "nPczCgIiI2sXxxtv4Y6Z"; // Standard Brian
+            fallbackVoiceId = "nPczCgIiI2sXxxtv4Y6Z";
           }
           console.log(`[Elevenlabs] Restrição de Plano Gratuito ativa para voz de biblioteca. Tentando novamente com voz padrão gratuita permitida: ${fallbackVoiceId}`);
           
@@ -1474,7 +1420,6 @@ async function startServer() {
           });
           usedFallback = true;
         } else {
-          // Re-throw if it wasn't a free-tier restriction error (e.g. key issue, quota exceeded, etc.)
           throw innerError;
         }
       }
@@ -1484,7 +1429,6 @@ async function startServer() {
         res.setHeader("X-ElevenLabs-Fallback", "true");
       }
       
-      // Handle the stream/buffer response from ElevenLabs Client SDK
       if (typeof (audioResponse as any).pipe === "function") {
         (audioResponse as any).pipe(res);
       } else {
@@ -1500,7 +1444,6 @@ async function startServer() {
       let errDetails = errMessage;
       let isAuthError = false;
 
-      // Detect ElevenLabs 401/unauthorized errors
       if (
         error?.statusCode === 401 || 
         error?.status === 401 || 
@@ -1521,7 +1464,6 @@ async function startServer() {
     }
   });
 
-  // Vite middleware for assets serving in development
   const isProduction = process.env.NODE_ENV === "production" || fs.existsSync(path.join(process.cwd(), "dist"));
 
   if (!isProduction) {

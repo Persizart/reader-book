@@ -73,7 +73,7 @@ export default function PromoteBookModal({
         body: JSON.stringify({
           userId: currentUser.uid,
           email: currentUser.email,
-          type: "subscription", // Alinhado com a assinatura recorrente recomendada
+          type: "subscription",
           months: planObj.months,
           bookId: book.id,
           bookTitle: book.title,
@@ -88,7 +88,6 @@ export default function PromoteBookModal({
       }
 
       if (data.url) {
-        // Redirection with fallback for sandboxed contexts like sandboxed iframes
         try {
           const inIframe = window.self !== window.top;
           if (inIframe) {
@@ -162,7 +161,6 @@ export default function PromoteBookModal({
             </div>
           )}
 
-          {/* BOOST AD AT THE TOP FOR PREMIUM PLAYERS */}
           {hasBoosts && (
             <div className="mb-5 p-4 bg-[#CBB26A]/10 border border-[#CBB26A]/35 rounded-xl flex flex-col gap-3">
               <div className="flex items-start gap-2.5">

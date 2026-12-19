@@ -148,10 +148,8 @@ export default function SubscriptionModal({
         id="subscription-modal-card"
         style={{ paddingBottom: '29px' }}
       >
-        {/* Ambient top decoration */}
         <div className="absolute top-0 inset-x-0 h-40 bg-gradient-to-b from-amber-500/5 to-transparent rounded-t-[24px] pointer-events-none" />
 
-        {/* Close button */}
         <button 
           onClick={onClose}
           className="absolute top-5 right-5 p-2 text-gray-500 hover:text-white hover:bg-[#2D3139]/40 rounded-xl transition-colors cursor-pointer z-50"
@@ -160,7 +158,6 @@ export default function SubscriptionModal({
           <X className="w-5 h-5" />
         </button>
 
-        {/* Title and Badge Header Section */}
         <div className="text-center mb-8 mt-4 relative z-10 max-w-3xl mx-auto">
           <div className="mb-4">
             <div className="inline-flex items-center justify-center px-4 py-1.5 rounded-full bg-[#1A1610] border border-[#CBB26A]/20 shadow-[0_2px_8px_rgba(0,0,0,0.5)]">
@@ -180,14 +177,12 @@ export default function SubscriptionModal({
           </p>
         </div>
 
-        {/* Error message */}
         {errorMsg && (
           <div className="mb-8 p-4 bg-rose-950/40 border border-rose-900/50 rounded-xl text-xs text-rose-300 leading-relaxed max-w-xl mx-auto text-center font-sans">
             {errorMsg}
           </div>
         )}
 
-        {/* Success screen */}
         {success ? (
           <div className="my-12 text-center p-8 bg-teal-950/20 border border-teal-800/40 rounded-2xl max-w-xl mx-auto space-y-4 shadow-lg animate-fade-in" id="sub-success-banner">
             <div className="w-16 h-16 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full flex items-center justify-center mx-auto shadow-[0_0_20px_rgba(16,185,129,0.35)]">
@@ -200,9 +195,7 @@ export default function SubscriptionModal({
           </div>
         ) : (
           <div className="relative z-10">
-            {/* Main content plans grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* PLAN 1: BRONZE */}
                 <div className="bg-[#15161D] border border-[#23262F] rounded-2xl p-6 flex flex-col justify-between transition-all duration-300 hover:border-gray-600/40 hover:-translate-y-1">
                   <div>
                     <div className="flex items-center gap-3 mb-4">
@@ -262,7 +255,6 @@ export default function SubscriptionModal({
                   </div>
                 </div>
 
-                {/* PLAN 2: SILVER */}
                 <div className="bg-[#15161D] border border-[#23262F] rounded-2xl p-6 flex flex-col justify-between transition-all duration-300 hover:border-gray-600/40 hover:-translate-y-1">
                   <div>
                     <div className="flex items-center gap-3 mb-4">
@@ -330,9 +322,7 @@ export default function SubscriptionModal({
                   </div>
                 </div>
 
-                {/* PLAN 3: RUBY (FEATURED - NEW PLAN GOLD THEME WITH RUBY UPGRADES) */}
                 <div className="bg-[#190000] border-2 border-[#E11D48] rounded-2xl p-6 flex flex-col justify-between transition-all duration-300 hover:scale-[1.01] shadow-[0_4px_30px_rgba(225,29,72,0.08)] relative overflow-hidden">
-                  {/* Glowing light badge for premium feel */}
                   <div className="absolute top-0 right-0 bg-[#E11D48]/10 text-[#E11D48] border-b border-l border-[#E11D48]/30 text-[8px] font-black uppercase tracking-wider px-3.5 py-1.5 rounded-bl-xl font-sans">
                     Patrono de Elite
                   </div>
@@ -408,7 +398,6 @@ export default function SubscriptionModal({
                 </div>
               </div>
 
-            {/* Footer / fine-print */}
             <p className="text-[10px] text-center text-gray-500 font-sans mt-12 leading-relaxed">
               * A cobrança é processada de forma segura. Certifique-se de estar conectado com sua conta para que os privilégios sejam vinculados corretamente. Cancelamento flexível a qualquer momento nas configurações.
             </p>

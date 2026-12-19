@@ -9,7 +9,6 @@ export const newBook: Book = {
   chapters: [
     { title: 'Créditos', content: 'Conteúdo dos Créditos...', wordCount: 100 },
     { title: '1. Beau', content: 'Conteúdo do capítulo 1...', wordCount: 500 },
-    // ... complete mapping of the provided JSON here
   ],
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),

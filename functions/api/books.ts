@@ -1,9 +1,8 @@
 interface Env {
-  READERBOOK_KV: any; // Utiliza 'any' para evitar obrigatoriedade de tipagens de terceiros do wrangler
+  READERBOOK_KV: any;
 }
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
-  // Configuração padrão de Headers CORS
   const corsHeaders = {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",

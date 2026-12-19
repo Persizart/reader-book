@@ -21,7 +21,6 @@ export default function Lens({
   const [isHovered, setIsHovered] = useState(false);
   const [containerWidth, setContainerWidth] = useState<number | string>('100%');
 
-  // Dynamically watch container size so that the duplicated magnified layout inside perfectly overlays back original text
   useEffect(() => {
     if (!containerRef.current) return;
     
@@ -33,7 +32,6 @@ export default function Lens({
 
     updateSize();
     
-    // Resize Observer for robust responsive layout updates
     const observer = new ResizeObserver(updateSize);
     observer.observe(containerRef.current);
     
@@ -61,7 +59,6 @@ export default function Lens({
     setPosition({ x, y });
   };
 
-  // Determine elegant border outline styles matching current reading panel theme
   const borderStylesByTheme = {
     paper: 'border-[#CBB26A] shadow-[0_25px_60px_-15px_rgba(203,178,106,0.25)] bg-[#0A0B0D]',
     light: 'border-[#1A1D23] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] bg-white',
@@ -80,12 +77,10 @@ export default function Lens({
       onTouchEnd={() => setIsHovered(false)}
       className="relative w-full cursor-none overflow-hidden select-text"
     >
-      {/* Target Content to Read */}
       <div className="w-full opacity-100 transition-opacity">
         {children}
       </div>
 
-      {/* Magnifying Circular Lens Portal with spring animation */}
       <AnimatePresence>
         {isHovered && (
           <motion.div
@@ -105,11 +100,9 @@ export default function Lens({
               top: `${position.y - lensSize / 2}px`,
             }}
           >
-            {/* Inner Magnifying Glow Effect */}
             <div className="absolute inset-0 bg-gradient-to-tr from-white/5 to-transparent rounded-full z-10 pointer-events-none" />
             <div className="absolute inset-0 rounded-full shadow-[inset_0_4px_24px_rgba(0,0,0,0.3)] z-10 pointer-events-none" />
 
-            {/* Scale content relative to tracking position */}
             <div
               className="absolute origin-top-left"
               style={{

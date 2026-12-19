@@ -110,7 +110,6 @@ export default function App() {
     root.classList.add(`theme-${visualTheme}`);
   }, [visualTheme]);
 
-  // Sync /privacidade URL path and handle browser navigation
   useEffect(() => {
     if (currentView === 'privacidade') {
       if (window.location.pathname !== '/privacidade' && window.location.pathname !== '/privacidade/') {
@@ -144,7 +143,6 @@ export default function App() {
     return localStorage.getItem('readerbook_easter_egg_meteors') === 'true';
   });
 
-  // Global notifications system states
   const [notifications, setNotifications] = useState<any[]>([]);
   const [lastReadNotifTimestamp, setLastReadNotifTimestamp] = useState<string>(() => localStorage.getItem('last_read_notif_time') || '');
   const [dismissedNotificationIds, setDismissedNotificationIds] = useState<string[]>(() => {
@@ -169,7 +167,6 @@ export default function App() {
 
   useEffect(() => {
     loadNotificationsData();
-    // Periodically sync every 15 seconds so users feel the live broadcast
     const interval = setInterval(loadNotificationsData, 15000);
     return () => clearInterval(interval);
   }, []);
@@ -305,7 +302,6 @@ export default function App() {
           setUserProfile(updatedProfile);
           await updateUserProfileFirestore(auth.currentUser.uid, { displayName: newName });
         }
-        // Clone the Firebase User object to trigger a fast React state update
         const updatedUser = Object.create(Object.getPrototypeOf(auth.currentUser));
         Object.assign(updatedUser, auth.currentUser, { displayName: newName });
         setCurrentUser(updatedUser);
@@ -337,7 +333,6 @@ export default function App() {
         setUserProfile(updatedProfile);
         await updateUserProfileFirestore(auth.currentUser.uid, { photoURL: newPhotoURL });
 
-        // Clone the Firebase User object to trigger a fast React state update
         const updatedUser = Object.create(Object.getPrototypeOf(auth.currentUser));
         Object.assign(updatedUser, auth.currentUser, { photoURL: newPhotoURL });
         setCurrentUser(updatedUser);
@@ -355,7 +350,7 @@ export default function App() {
     }
     try {
       const now = new Date();
-      now.setDate(now.getDate() + 30); // 30 days of subscription
+      now.setDate(now.getDate() + 30);
       
       const updatedProfile: UserProfile = {
         ...userProfile,
@@ -363,7 +358,7 @@ export default function App() {
         customBadge: plan || 'diamond',
         subscriptionExpiresAt: now.toISOString(),
         availableBoostsCount: (userProfile.availableBoostsCount || 0) + 10,
-        walletBalance: (userProfile.walletBalance || 0) + 200, // add simulated wallet balance
+        walletBalance: (userProfile.walletBalance || 0) + 200,
       };
       
       await updateUserProfileFirestore(currentUser.uid, updatedProfile);
@@ -403,7 +398,6 @@ export default function App() {
 
     if (data.url) {
       try {
-        // Detecta se está rodando dentro de um iframe para abrir o checkout em nova aba
         const inIframe = window.self !== window.top;
         if (inIframe) {
           window.open(data.url, "_blank");
@@ -418,7 +412,6 @@ export default function App() {
     }
   };
 
-  // Payment Verification on Redirect Back from Mercado Pago
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const isPaymentSuccess = params.get("payment_success") === "true";
@@ -433,7 +426,6 @@ export default function App() {
         const processedKey = `verified_session_id_${sessionId}`;
         const alreadyProcessed = localStorage.getItem(processedKey);
         if (alreadyProcessed) {
-          // Clear query params safety
           window.history.replaceState({}, document.title, window.location.pathname);
           return;
         }
@@ -489,11 +481,9 @@ export default function App() {
                 await updateUserProfileFirestore(currentUser.uid, updatedBuyer);
                 setUserProfile(updatedBuyer);
 
-                // Try crediting seller
                 try {
                   const bookDoc = await fetchBookFirestore(bookId);
                   if (bookDoc) {
-                    // Update salesCount
                     const updatedBook: Book = {
                       ...bookDoc,
                       salesCount: (bookDoc.salesCount || 0) + 1
@@ -543,7 +533,6 @@ export default function App() {
         } catch (error) {
           console.error("Erro ao autenticar pagamento:", error);
         } finally {
-          // Clear URL query parameters cleanly
           window.history.replaceState({}, document.title, window.location.pathname);
         }
       };
@@ -559,14 +548,14 @@ export default function App() {
     }
 
     const expiry = new Date();
-    expiry.setHours(expiry.getHours() + 24); // lasts 24hr (1 day) as requested
+    expiry.setHours(expiry.getHours() + 24);
 
     const srcBook = books.find(b => b.id === bookId);
     if (!srcBook) return;
 
     const updatedBook: Book = {
       ...srcBook,
-      isFeatured: true, // Auto-features as recommendation
+      isFeatured: true,
       boostedUntil: expiry.toISOString()
     };
 
@@ -683,7 +672,6 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Listen to Firestore Quota state updates
   useEffect(() => {
     const handleQuotaUpdate = () => {
       setIsQuotaExceeded(localStorage.getItem('readerbook_firestore_quota_exceeded') === 'true');
@@ -694,7 +682,6 @@ export default function App() {
     };
   }, []);
 
-  // Garante que ao mudar de página ou ao selecionar uma obra/capítulo, a tela role para o topo automaticamente
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [currentView, selectedBookId, selectedChapterIdx]);
@@ -726,7 +713,7 @@ export default function App() {
     if (targetBook) {
       const isOwner = currentUser && targetBook.creatorId === currentUser.uid;
       const isPurchased = userProfile?.purchasedBookIds?.includes(targetBook.id) || false;
-      const isGated = false; // targetBook.isForSale && !isOwner && userRole !== 'admin' && !isPurchased;
+      const isGated = false;
       if (isGated) {
         alert("Esta é uma obra premium à venda. Você precisa adquiri-la para ler os capítulos.");
         setSelectedBookId(bookId);
@@ -795,14 +782,12 @@ export default function App() {
     let serialized = JSON.stringify(book);
     let size = new Blob([serialized]).size;
     
-    // safe Firestore threshold (~980KB)
     if (size <= 980000) {
       return book;
     }
     
     const optimized = JSON.parse(serialized) as Book;
     
-    // 1. Core spacing & whitespace cleaning
     if (optimized.chapters && optimized.chapters.length > 0) {
       optimized.chapters = optimized.chapters.map(ch => ({
         ...ch,
@@ -818,13 +803,12 @@ export default function App() {
       if (size <= 980000) return optimized;
     }
     
-    // 2. Progressive chapter content truncation (prioritize keeping the cover!)
     if (optimized.chapters && optimized.chapters.length > 0) {
       let currentChapterIndex = optimized.chapters.length - 1;
       while (size > 980000 && currentChapterIndex >= 0) {
         const ch = optimized.chapters[currentChapterIndex];
         if (ch.content && ch.content.length > 300) {
-          const newLength = Math.floor(ch.content.length * 0.7); // progressive 70% retention
+          const newLength = Math.floor(ch.content.length * 0.7);
           ch.content = ch.content.substring(0, newLength) + '\n\n... [Conteúdo resumido para preservar espaço em nuvem]';
           
           serialized = JSON.stringify(optimized);
@@ -836,7 +820,6 @@ export default function App() {
       if (size <= 980000) return optimized;
     }
     
-    // 3. Clear data-url covers ONLY as an absolute, ultimate last resort
     if (optimized.cover && optimized.cover.startsWith('data:')) {
       optimized.cover = null;
       serialized = JSON.stringify(optimized);
@@ -873,14 +856,11 @@ export default function App() {
         updatedAt: timeNow,
       };
 
-      // Ensure the book size stays under 1MB Firestore limit
       savedBook = optimizeBookForFirestore(savedBook);
 
       try {
-        // Enforce persistence on Firestore before updating state
         await updateBookFirestore(editingBook.id, savedBook);
         
-        // Success: update local list
         const updated = books.map((b) => (b.id === editingBook.id ? savedBook : b));
         saveBooksList(updated);
       } catch (e: any) {
@@ -892,7 +872,7 @@ export default function App() {
         } catch (_) {}
         
         alert(`Não foi possível salvar na nuvem:\n${errorDetail}\n\nPor favor, garanta que a imagem de capa ou conteúdo não seja grande demais.`);
-        return false; // KEEP MODAL OPEN
+        return false;
       }
     } else {
       savedBook = {
@@ -910,14 +890,11 @@ export default function App() {
         isPublic: bookData.isPublic !== undefined ? bookData.isPublic : true,
       };
 
-      // Ensure the book size stays under 1MB Firestore limit
       savedBook = optimizeBookForFirestore(savedBook);
 
       try {
-        // Enforce persistence on Firestore before updating state
         await createBookFirestore(savedBook);
         
-        // Success: update local list
         saveBooksList([savedBook, ...books]);
       } catch (e: any) {
         console.error("Firestore create failed:", e);
@@ -928,7 +905,7 @@ export default function App() {
         } catch (_) {}
         
         alert(`Não foi possível salvar na nuvem:\n${errorDetail}\n\nPor favor, garanta que a imagem de capa ou conteúdo não seja grande demais.`);
-        return false; // KEEP MODAL OPEN
+        return false;
       }
     }
 
@@ -1158,7 +1135,6 @@ export default function App() {
             if (data && Array.isArray(data.books)) {
               data = data.books;
             } else if (data && !data.id && data['Sem saída (Chestnut Springs)']) {
-              // Converter formato de livro do usuário para o formato de Book esperado pelo app
               const bookId = 'book_' + Date.now().toString(36);
               const book: Book = {
                 id: bookId,
@@ -1186,7 +1162,6 @@ export default function App() {
             return;
           }
 
-          // Verificar brevemente se o primeiro item tem chaves mínimas de livro
           const first = data[0];
           if (first && typeof first === 'object' && !first.title && !first.id && !first.titulo && !first.nome) {
             throw new Error('O arquivo selecionado não possui um formato estruturado compatível com obras.');
@@ -1198,7 +1173,6 @@ export default function App() {
             async () => {
               const nowIso = new Date().toISOString();
               
-              // Helper robusto para garantir datas no formato string ISO válido
               const ensureIsoStringDate = (val: any, defaultVal: string): string => {
                 if (!val) return defaultVal;
                 if (typeof val === 'string') {
@@ -1230,11 +1204,9 @@ export default function App() {
                 return defaultVal;
               };
 
-              // Helper para normalizar o ID do documento para que seja estritamente válido segundo a regra isValidId
               const normalizeId = (idVal: any): string => {
                 const str = String(idVal || '').trim();
                 if (!str) return 'book_' + Math.random().toString(36).substring(2, 11);
-                // Substitui qualquer caractere não-alfanumérico, hífen ou sublinhado por sublinhado
                 let normalized = str.replace(/[^a-zA-Z0-9_\-]/g, '_');
                 if (normalized.length > 128) {
                   normalized = normalized.substring(0, 128);
@@ -1242,7 +1214,6 @@ export default function App() {
                 return normalized;
               };
 
-              // Mapeamento super robusto para garantir compatibilidade com o esquema TypeScript e regras do Firestore
               const mapped = await Promise.all(
                 data.map(async (b: any) => {
                   const bId = normalizeId(b.id || b.uuid);
@@ -1301,7 +1272,6 @@ export default function App() {
                 }
               }
 
-              // De-duplicar obras ao mesclar com a estante atual
               const mappedIds = new Set(mapped.map((b) => b.id));
               const currentNonDuplicate = books.filter((b) => !mappedIds.has(b.id));
 
@@ -1315,13 +1285,11 @@ export default function App() {
           
           let dbMsg = '';
           try {
-            // Se o erro for uma string JSON originada pelo handleFirestoreError, nós a decodificamos para exibir detalhes claros
             const parsedErr = JSON.parse(err.message);
             if (parsedErr && parsedErr.error) {
               dbMsg = `\n\nErro no Firestore: ${parsedErr.error}\nCaminho: ${parsedErr.path}\nOperação: ${parsedErr.operationType}`;
             }
           } catch {
-            // Se não for JSON, mantém o comportamento padrão
           }
 
           alert(`Erro ao processar as informações do JSON ou sincronizar as obras.${dbMsg}\n\nDetalhes adicionais:\n${err.message || err}`);
@@ -1422,10 +1390,9 @@ export default function App() {
             book={currentBook}
             onBack={() => handleNavigate('home')}
             onReadChapter={(idx) => {
-              // Secure gate for paid/premium books: only allow access to creator, admins, or users who purchased the book
               const isOwner = currentUser && currentBook.creatorId === currentUser.uid;
               const isPurchased = userProfile?.purchasedBookIds?.includes(currentBook.id) || false;
-              const isGated = false; // currentBook.isForSale && !isOwner && userRole !== 'admin' && !isPurchased;
+              const isGated = false;
               if (isGated) {
                 alert("Esta é uma obra premium à venda. Você precisa adquiri-la para ler os capítulos.");
                 return;
@@ -1502,7 +1469,7 @@ export default function App() {
           (() => {
             const isOwner = currentUser && currentBook.creatorId === currentUser.uid;
             const isPurchased = userProfile?.purchasedBookIds?.includes(currentBook.id) || false;
-            const isGated = false; // currentBook.isForSale && !isOwner && userRole !== 'admin' && !isPurchased;
+            const isGated = false;
             if (isGated) {
               return (
                 <div className="w-full max-w-xl mx-auto py-16 px-4 text-center space-y-4">
@@ -1529,7 +1496,6 @@ export default function App() {
                   setCurrentView('book');
                 }}
                 onNavigateChapter={(idx) => {
-                  // Double check on navigate too
                   if (isGated) {
                     alert("Esta é uma obra premium. Você precisa adquiri-la para ler os capítulos.");
                     return;

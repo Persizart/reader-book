@@ -1,7 +1,6 @@
 import { defineConfig } from "drizzle-kit";
 import * as dotenv from "dotenv";
 
-// Load environment variables from .env file
 dotenv.config();
 
 const sqlHost = process.env.SQL_HOST;

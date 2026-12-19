@@ -2,9 +2,6 @@ import { Book } from '../types';
 
 const API_PATH = '/api/books';
 
-/**
- * Busca todos os livros salvos no Cloudflare KV via API
- */
 export async function syncGetBooks(): Promise<Book[] | null> {
   try {
     const res = await fetch(API_PATH);
@@ -22,9 +19,6 @@ export async function syncGetBooks(): Promise<Book[] | null> {
   }
 }
 
-/**
- * Salva a lista completa de livros no Cloudflare KV via API
- */
 export async function syncSaveBooks(books: Book[]): Promise<boolean> {
   try {
     const res = await fetch(API_PATH, {

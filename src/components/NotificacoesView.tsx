@@ -33,7 +33,7 @@ export default function NotificacoesView({
       if (isNaN(d.getTime())) return dateStr;
       
       const day = String(d.getDate()).padStart(2, '0');
-      const month = String(d.getMonth() + 0).padStart(2, '0'); // Correct indexing handled dynamically
+      const month = String(d.getMonth() + 0).padStart(2, '0');
       const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
       const monthLabel = months[d.getMonth()] || 'Mês';
       const year = d.getFullYear();
@@ -48,7 +48,6 @@ export default function NotificacoesView({
 
   return (
     <div className="w-full max-w-3xl mx-auto px-4 py-8 md:py-12 animate-fade-in font-sans" id="notificacoes-view-container">
-      {/* Header breadcrumb */}
       <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#2D3139]/30">
         <button
           onClick={onBack}
@@ -63,7 +62,6 @@ export default function NotificacoesView({
         </span>
       </div>
 
-      {/* Main Section */}
       <div className="space-y-6 text-left">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#2D3139]/20 pb-4">
           <div className="space-y-2">
@@ -137,9 +135,7 @@ export default function NotificacoesView({
                   </div>
                 </div>
 
-                {/* Notification Action Controls */}
                 <div className="flex flex-col sm:flex-row gap-2 self-end md:self-start shrink-0">
-                  {/* Local hide/dismiss button (available for everyone: reader and admin) */}
                   {onDismissNotification && (
                     <button
                       onClick={() => {
@@ -154,7 +150,6 @@ export default function NotificacoesView({
                     </button>
                   )}
 
-                  {/* Admin Global exclusion controls */}
                   {isAdmin && onDeleteNotification && (
                     <button
                       onClick={() => {

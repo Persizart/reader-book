@@ -2,7 +2,7 @@ import React from 'react';
 import { Lock } from 'lucide-react';
 
 interface BadgeHexagonProps {
-  code: string; // e.g. "L1", "L5", "A3"
+  code: string;
   isUnlocked: boolean;
   type: 'reader' | 'author';
   size?: 'sm' | 'md' | 'lg';
@@ -28,48 +28,45 @@ export const BadgeHexagon: React.FC<BadgeHexagonProps> = ({
     lg: 'text-xl',
   };
 
-  // Determine colors and styles based on type and code
-  // Reader: Wings and light/deep Cyan to Amber theme (V3 styled cyan/blue tones)
-  // Author: Crowns and majestic Purple to Pink/Yellow theme (R5 styled royal purple tones)
   const gradientId = `grad-${type}-${code.replace(/[^a-zA-Z0-9]/g, '')}`;
   const goldGradId = `gold-grad-${type}-${code}`;
   
-  let mainColor = '#06b6d4'; // default cyan
-  let secondaryColor = '#3b82f6'; // default blue
+  let mainColor = '#06b6d4';
+  let secondaryColor = '#3b82f6';
   
   if (type === 'reader') {
     if (code === 'L1') {
-      mainColor = '#0891b2'; // Cyan dark
-      secondaryColor = '#67e8f9'; // Cyan light
+      mainColor = '#0891b2';
+      secondaryColor = '#67e8f9';
     } else if (code === 'L2') {
-      mainColor = '#475569'; // Slate dark
-      secondaryColor = '#cbd5e1'; // Slate light
+      mainColor = '#475569';
+      secondaryColor = '#cbd5e1';
     } else if (code === 'L3') {
-      mainColor = '#2563eb'; // Blue dark
-      secondaryColor = '#93c5fd'; // Blue light
+      mainColor = '#2563eb';
+      secondaryColor = '#93c5fd';
     } else if (code === 'L4') {
-      mainColor = '#0d9488'; // Teal
-      secondaryColor = '#2dd4bf'; // Emerald
-    } else { // L5 / V5 style
-      mainColor = '#3b82f6'; // Strong Cyan-Blue
-      secondaryColor = '#a5f3fc'; // Sparkling Cyan
+      mainColor = '#0d9488';
+      secondaryColor = '#2dd4bf';
+    } else {
+      mainColor = '#3b82f6';
+      secondaryColor = '#a5f3fc';
     }
-  } else { // author
+  } else {
     if (code === 'A1') {
-      mainColor = '#b45309'; // Amber-700
-      secondaryColor = '#facc15'; // Gold Yellow
+      mainColor = '#b45309';
+      secondaryColor = '#facc15';
     } else if (code === 'A2') {
-      mainColor = '#6d28d9'; // Violet
-      secondaryColor = '#c084fc'; // Purple
+      mainColor = '#6d28d9';
+      secondaryColor = '#c084fc';
     } else if (code === 'A3') {
-      mainColor = '#701a75'; // Fuchsia
-      secondaryColor = '#ec4899'; // Pink
+      mainColor = '#701a75';
+      secondaryColor = '#ec4899';
     } else if (code === 'A4') {
-      mainColor = '#800080'; // Magenta
-      secondaryColor = '#f472b6'; // Rose
-    } else { // A5 / R5 style
-      mainColor = '#4c1d95'; // Majestic Purple-900 (like R5 image)
-      secondaryColor = '#c084fc'; // Light purple glow (like R5 image)
+      mainColor = '#800080';
+      secondaryColor = '#f472b6';
+    } else {
+      mainColor = '#4c1d95';
+      secondaryColor = '#c084fc';
     }
   }
 
@@ -94,7 +91,6 @@ export const BadgeHexagon: React.FC<BadgeHexagonProps> = ({
             <stop offset="100%" stopColor="#b45309" />
           </linearGradient>
           
-          {/* Subtle outer glow filter for unlocked state */}
           {isUnlocked && (
             <filter id={`glow-${gradientId}`} x="-20%" y="-20%" width="140%" height="140%">
               <feGaussianBlur stdDeviation="3" result="blur" />
@@ -103,8 +99,6 @@ export const BadgeHexagon: React.FC<BadgeHexagonProps> = ({
           )}
         </defs>
 
-        {/* 1. BACKGROUND ACCENTS & SHAPE DECORATIONS */}
-        {/* If author, draw a medieval fantasy crown at the top - very close to R5 visual crown design */}
         {type === 'author' && (
           <path
             d="M 28,24 L 32,5 L 42,16 L 50,3 L 58,16 L 68,5 L 72,24 Z"
@@ -115,10 +109,8 @@ export const BadgeHexagon: React.FC<BadgeHexagonProps> = ({
           />
         )}
 
-        {/* If reader, draw beautiful dual wings on the left/right of the hexagon - resembling V3 visual style */}
         {type === 'reader' && (
           <g>
-            {/* Left Wing */}
             <path
               d="M 16,42 C -2,32 -6,56 12,74 C 7,61 9,48 16,46 Z"
               fill={isUnlocked ? mainColor : '#374151'}
@@ -133,7 +125,6 @@ export const BadgeHexagon: React.FC<BadgeHexagonProps> = ({
               strokeWidth="0.8"
               opacity="0.6"
             />
-            {/* Right Wing */}
             <path
               d="M 84,42 C 102,32 106,56 88,74 C 93,61 91,48 84,46 Z"
               fill={isUnlocked ? mainColor : '#374151'}
@@ -151,7 +142,6 @@ export const BadgeHexagon: React.FC<BadgeHexagonProps> = ({
           </g>
         )}
 
-        {/* 2. CHROME OUTER HEXAGON BORDER */}
         <polygon
           points="50,18 85,38 85,78 50,98 15,78 15,38"
           fill="#0a0c10"
@@ -161,7 +151,6 @@ export const BadgeHexagon: React.FC<BadgeHexagonProps> = ({
           filter={isUnlocked ? `url(#glow-${gradientId})` : undefined}
         />
 
-        {/* 3. INNER FILLED SLATE/GLOW HEXAGON */}
         <polygon
           points="50,22 81,40 81,76 50,94 19,76 19,40"
           fill={fillColor}
@@ -170,7 +159,6 @@ export const BadgeHexagon: React.FC<BadgeHexagonProps> = ({
           strokeLinejoin="round"
         />
 
-        {/* 4. DESIGN ACCENTS INSIDE HEXAGON (Geometric details supporting the gaming aesthetics) */}
         <polygon
           points="50,28 75,42 75,72 50,86 25,72 25,42"
           fill="none"
@@ -180,7 +168,6 @@ export const BadgeHexagon: React.FC<BadgeHexagonProps> = ({
           opacity="0.7"
         />
 
-        {/* Little diamond crystal at the bottom core (R5 fantasy diamond look) */}
         {type === 'author' && isUnlocked && (
           <polygon
             points="50,91 55,96 50,101 45,96"
@@ -191,7 +178,6 @@ export const BadgeHexagon: React.FC<BadgeHexagonProps> = ({
         )}
       </svg>
 
-      {/* Central code text HTML overlay */}
       <span
         style={{
           fontFamily: "'Cinzel', 'Space Grotesk', 'Inter', system-ui, sans-serif",
@@ -209,7 +195,6 @@ export const BadgeHexagon: React.FC<BadgeHexagonProps> = ({
         {isUnlocked ? code : ''}
       </span>
 
-      {/* Small floating lock overlay if locked */}
       {!isUnlocked && (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="bg-gray-950/90 p-1 rounded-full border border-gray-800 shadow-md">

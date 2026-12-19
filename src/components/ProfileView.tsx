@@ -72,7 +72,6 @@ export default function ProfileView({
         const rawBase64 = event.target?.result as string;
         if (rawBase64) {
           try {
-            // Compress image via Canvas
             const img = new Image();
             const imageLoadPromise = new Promise((resolve, reject) => {
               img.onload = resolve;
@@ -194,23 +193,19 @@ export default function ProfileView({
     };
   }, [currentUser]);
 
-  // Sets of book IDs they interacted with
   const savedIds = useMemo(() => new Set(interactions.filter(i => i.type === 'save').map(i => i.bookId)), [interactions]);
   const favoriteIds = useMemo(() => new Set(interactions.filter(i => i.type === 'favorite').map(i => i.bookId)), [interactions]);
   const likedIds = useMemo(() => new Set(interactions.filter(i => i.type === 'like').map(i => i.bookId)), [interactions]);
 
-  // Book collections matching catalog
   const savedBooks = useMemo(() => books.filter(b => savedIds.has(b.id)), [books, savedIds]);
   const favoriteBooks = useMemo(() => books.filter(b => favoriteIds.has(b.id)), [books, favoriteIds]);
   const likedBooks = useMemo(() => books.filter(b => likedIds.has(b.id)), [books, likedIds]);
 
-  // Purchased books
   const purchasedBooks = useMemo(() => {
     const purchasedIds = new Set(userProfile?.purchasedBookIds || []);
     return books.filter(b => purchasedIds.has(b.id));
   }, [books, userProfile?.purchasedBookIds]);
 
-  // Written books owned by user
   const myWrittenBooks = useMemo(() => {
     if (!currentUser) return [];
     return books.filter(b => b.creatorId === currentUser.uid);
@@ -344,7 +339,6 @@ export default function ProfileView({
     return myWrittenBooks;
   }, [activeTab, savedBooks, favoriteBooks, likedBooks, purchasedBooks, myWrittenBooks]);
 
-  // Check if a book currently has an active boost
   const getBoostTimeLeft = (boostedUntilStr?: string) => {
     if (!boostedUntilStr) return null;
     const expiry = new Date(boostedUntilStr).getTime();
@@ -379,7 +373,6 @@ export default function ProfileView({
     );
   }
 
-  // Visual classes according to subscription tier
   const subPlanName = userProfile?.subscriptionPlan;
   const badgeGradient = 
     subPlanName === 'silver' ? 'from-slate-400 via-gray-200 to-slate-500' :
@@ -404,7 +397,6 @@ export default function ProfileView({
 
   return (
     <div className="w-full max-w-5xl mx-auto px-4 py-8 md:py-12 animate-fade-in text-[#E2E8F0]" id="profile-view-container">
-      {/* Profile Header Block */}
       <section className={`border rounded-2xl p-6 md:p-8 mb-8 flex flex-col md:flex-row gap-6 items-center md:items-start text-center md:text-left relative overflow-hidden transition-all duration-300 ${sectionBorderAndShadow}`}>
         <div className="absolute top-0 right-0 w-48 h-48 bg-[#CBB26A]/5 rounded-full blur-3xl -z-10"></div>
         
@@ -453,7 +445,6 @@ export default function ProfileView({
           )}
         </div>
 
-        {/* User Info details */}
         <div className="flex-1 space-y-3 w-full animate-fade-in text-left">
           <div className="flex flex-wrap gap-2 items-center justify-center md:justify-start">
             <span className={`text-[9px] uppercase font-bold tracking-[0.2em] px-2.5 py-1 rounded inline-block ${
@@ -554,7 +545,6 @@ export default function ProfileView({
             </div>
           ) : null}
 
-          {/* Profile pic changer dropdown */}
           {isChangingPhoto && (
             <div className="mt-4 bg-[#181A22] border border-[#2D3139] p-5 rounded-xl max-w-md w-full animate-fade-in text-left shadow-lg relative" id="change-avatar-container">
               <h4 className="text-[11px] font-bold text-gray-400 mb-4 uppercase tracking-widest flex items-center justify-between">
@@ -567,7 +557,6 @@ export default function ProfileView({
                 </button>
               </h4>
               
-              {/* Drag-and-drop or manual upload zone with hidden file input */}
               <div className="mb-4">
                 <label className="border border-dashed border-[#2D3139] hover:border-[#CBB26A] bg-[#0F1115] hover:bg-[#151822] rounded-xl p-5 text-center cursor-pointer transition-all flex flex-col items-center justify-center group relative min-h-[100px]">
                   <Upload className="w-5 h-5 text-[#CBB26A] mb-2 group-hover:scale-110 transition-transform" />
@@ -610,9 +599,7 @@ export default function ProfileView({
         </div>
       </section>
 
-      {/* Subscription Card Section */}
       <section className="max-w-xl mx-auto w-full mb-10">
-        {/* PREMIUM CLUB CARD */}
         <div className="bg-black border border-[#2D3139] p-6 rounded-2xl flex flex-col justify-between relative overflow-hidden">
           <div>
             <div className="flex items-center justify-between gap-4 mb-4">
@@ -673,7 +660,6 @@ export default function ProfileView({
         </div>
       </section>
 
-      {/* Tabs list with Bought Books and Written Books additions */}
       <section className="space-y-6">
         <div className="border-b border-[#2D3139] flex flex-wrap gap-1 md:gap-4 scrollbar-hidden overflow-x-auto justify-start select-none">
           <button
@@ -732,11 +718,9 @@ export default function ProfileView({
           </button>
         </div>
 
-        {/* Content Box Content */}
         {activeTab === 'achievements' ? (
           <div className="space-y-8 animate-fade-in text-left text-[#E2E8F0]" id="achievements-tab-content">
             
-            {/* Stat Cards Row / Highlights */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-[#12141C] border border-[#2D3139] p-5 rounded-2xl flex items-center gap-4">
                 <div className="p-3 bg-amber-500/10 text-amber-400 rounded-xl">
@@ -769,10 +753,8 @@ export default function ProfileView({
               </div>
             </div>
 
-            {/* Achievements split grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               
-              {/* Left column: Reader Achievements */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2 pb-2 border-b border-[#2D3139]/40">
                   <Trophy className="w-5 h-5 text-[#CBB26A]" />
@@ -796,7 +778,6 @@ export default function ProfileView({
                               : 'border-[#1E212B] opacity-75'
                         }`}
                       >
-                        {/* Custom visual badge emblem! */}
                         <div className="shrink-0 relative select-none">
                           <BadgeHexagon 
                             code={ach.badge}
@@ -812,7 +793,6 @@ export default function ProfileView({
                           )}
                         </div>
 
-                        {/* Middle detailed segment */}
                         <div className="flex-1 min-w-0 text-center sm:text-left">
                           <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 justify-center sm:justify-start">
                             <h4 className="font-serif font-bold text-[#E2E8F0] text-sm truncate">
@@ -828,7 +808,6 @@ export default function ProfileView({
                             {ach.desc}
                           </p>
 
-                          {/* Progress slider bar */}
                           <div className="mt-3">
                             <div className="flex items-center justify-between text-[10px] font-sans text-gray-400 mb-1">
                               <span>Progresso</span>
@@ -848,7 +827,6 @@ export default function ProfileView({
                           </div>
                         </div>
 
-                        {/* Equippable Actions */}
                         <div className="shrink-0 pt-2 sm:pt-0">
                           {isUnlocked ? (
                             isEquipped ? (
@@ -883,7 +861,6 @@ export default function ProfileView({
                 </div>
               </div>
 
-              {/* Right column: Author achievements */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2 pb-2 border-b border-[#2D3139]/40">
                   <Shield className="w-5 h-5 text-[#CBB26A]" />
@@ -907,7 +884,6 @@ export default function ProfileView({
                               : 'border-[#1E212B] opacity-75'
                         }`}
                       >
-                        {/* Custom visual badge emblem! */}
                         <div className="shrink-0 relative select-none">
                           <BadgeHexagon 
                             code={ach.badge}
@@ -923,7 +899,6 @@ export default function ProfileView({
                           )}
                         </div>
 
-                        {/* Middle detailed segment */}
                         <div className="flex-1 min-w-0 text-center sm:text-left font-sans">
                           <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 justify-center sm:justify-start">
                             <h4 className="font-serif font-bold text-[#E2E8F0] text-sm truncate">
@@ -939,7 +914,6 @@ export default function ProfileView({
                             {ach.desc}
                           </p>
 
-                          {/* Progress slider bar */}
                           <div className="mt-3">
                             <div className="flex items-center justify-between text-[10px] font-sans text-gray-400 mb-1">
                               <span>Progresso</span>
@@ -962,7 +936,6 @@ export default function ProfileView({
                           </div>
                         </div>
 
-                        {/* Equippable Actions */}
                         <div className="shrink-0 pt-2 sm:pt-0">
                           {isUnlocked ? (
                             isEquipped ? (
@@ -1008,7 +981,6 @@ export default function ProfileView({
         ) : activeBooks.length > 0 ? (
           <div>
             {activeTab === 'my_books' ? (
-              /* EXCLUSIVE AUTHORING VIEW CONTROLLING PREMIUM BOOSTS, VIEWS AND SALE STATUSES */
               <div className="space-y-4">
                 {activeBooks.map(book => {
                   const isBoosted = getBoostTimeLeft(book.boostedUntil);
@@ -1048,14 +1020,12 @@ export default function ProfileView({
                             )}
                           </div>
 
-                          {/* Detailed view info */}
                           <div className="mt-2 text-[11px] text-gray-500 font-sans leading-relaxed">
                             Gerencie seus capítulos, metadados e impulsione sua obra em destaque para alcançar mais leitores na comunidade!
                           </div>
                         </div>
                       </div>
 
-                      {/* Premium Boost Control */}
                       <div className="flex flex-col gap-2 shrink-0 w-full sm:w-auto">
                         <button
                           onClick={async () => {
@@ -1094,7 +1064,6 @@ export default function ProfileView({
                 })}
               </div>
             ) : (
-              /* DEFAULT SHELF GRID VIEW */
               <div className="grid grid-cols-2 xs:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-y-10 gap-x-6" id="profile-library-grid">
                 {activeBooks.map(book => (
                   <div

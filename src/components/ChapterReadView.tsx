@@ -47,11 +47,9 @@ export default function ChapterReadView({
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isImmersiveMode, setIsImmersiveMode] = useState(false);
 
-  // Sync isImmersiveMode class to document body to hide headers and footers smoothly
   useEffect(() => {
     if (isImmersiveMode) {
       document.body.classList.add('immersive-reading-mode');
-      // Request fullscreen (F11-like behavior)
       if (document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch((err) => {
           console.error("Error attempting to enable full-screen mode:", err);
@@ -59,7 +57,6 @@ export default function ChapterReadView({
       }
     } else {
       document.body.classList.remove('immersive-reading-mode');
-      // Exit fullscreen if active
       if (document.fullscreenElement) {
         document.exitFullscreen().catch((err) => {
           console.error("Error attempting to exit full-screen mode:", err);
@@ -76,7 +73,6 @@ export default function ChapterReadView({
     };
   }, [isImmersiveMode]);
 
-  // Monitor document scrolling to calculate progress of current chapter
   useEffect(() => {
     const handleScroll = () => {
       const docHeight = document.documentElement.scrollHeight;
@@ -91,7 +87,6 @@ export default function ChapterReadView({
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    // Run immediately to capture initial position
     handleScroll();
 
     return () => {
@@ -99,7 +94,6 @@ export default function ChapterReadView({
     };
   }, [chapterIdx, book.id]);
 
-  // Text-To-Speech (TTS) states
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [ttsSpeed, setTtsSpeed] = useState<number>(1);
@@ -112,7 +106,6 @@ export default function ChapterReadView({
   const [ttsErrorMessage, setTtsErrorMessage] = useState<string | null>(null);
   const [isElevenLabsFallbackActive, setIsElevenLabsFallbackActive] = useState<boolean>(false);
 
-  // Strip html markup tags for clean speech synthesis reading
   const stripHtml = (htmlContent: string): string => {
     if (!htmlContent) return '';
     return htmlContent
@@ -121,7 +114,6 @@ export default function ChapterReadView({
       .trim();
   };
 
-  // Automated voice cancellation safety trigger
   useEffect(() => {
     return () => {
       stopSpeech();
@@ -172,7 +164,6 @@ export default function ChapterReadView({
   };
 
   const startSpeech = async () => {
-    // Check Premium Status
     if (!userProfile?.subscriptionPlan) {
       setShowTtsAlert(true);
       setTimeout(() => setShowTtsAlert(false), 8000);
@@ -180,7 +171,6 @@ export default function ChapterReadView({
       return;
     }
 
-    // Stop former speech
     stopSpeech();
     setTtsErrorMessage(null);
     setIsElevenLabsFallbackActive(false);
@@ -188,7 +178,6 @@ export default function ChapterReadView({
     const cleanText = `${chapter.title}. ${stripHtml(chapter.content || '')}`;
     if (!cleanText) return;
 
-    // ElevenLabs Neural Audio stream player
     setIsGenerating(true);
     try {
       const response = await fetch('/api/tts', {
@@ -207,7 +196,6 @@ export default function ChapterReadView({
         throw new Error(errData.details || errData.error || "Erro ao sintetizar no ElevenLabs");
       }
 
-      // Check if fallback header was set by the server
       if (response.headers.get("X-ElevenLabs-Fallback") === "true") {
         setIsElevenLabsFallbackActive(true);
       }
@@ -246,7 +234,6 @@ export default function ChapterReadView({
     } catch (err: any) {
       console.error("Elevenlabs error:", err);
       setTtsErrorMessage(err.message || String(err));
-      // Seamlessly fall back to native browser speech synthesis
       setIsUsingNativeFallback(true);
       startBrowserSpeech(cleanText);
     } finally {
@@ -292,7 +279,6 @@ export default function ChapterReadView({
     setIsUsingNativeFallback(false);
   };
 
-  // Adjust Speeds on play
   const handleChangeSpeed = (speed: number) => {
     setTtsSpeed(speed);
     if (isSpeaking) {
@@ -324,7 +310,6 @@ export default function ChapterReadView({
     }
   };
 
-  // Auto-save reading progress to localStorage
   useEffect(() => {
     if (book && book.id && chapter) {
       try {
@@ -345,7 +330,6 @@ export default function ChapterReadView({
     }
   }, [book.id, chapterIdx, chapter?.title]);
 
-  // Always start at the top of the page when opening a chapter or navigating
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [chapterIdx, book?.id]);
@@ -377,7 +361,6 @@ export default function ChapterReadView({
 
   return (
     <div className={`min-h-screen py-10 transition-colors duration-300 ${themeStyles[settings.readingTheme]}`}>
-      {/* HEADER NAV */}
       <nav className={`fixed left-0 right-0 z-40 px-6 py-2.5 flex items-center justify-between border-b shadow-sm transition-all duration-300 backdrop-blur-md bg-opacity-95 ${
         isImmersiveMode ? 'top-0' : 'top-14'
       } ${
@@ -403,7 +386,6 @@ export default function ChapterReadView({
           </span>
         </div>
 
-        {/* AUDIO TTS CONTROLLER INTEGRATED IN HEADER */}
         <div className="flex items-center gap-1.5 bg-black/45 border border-[#2D3139]/50 rounded-xl p-1 px-1.5 select-none relative">
           <span className="text-[9px] font-bold text-gray-400 block px-1.5 uppercase tracking-wider">AUDIOBOOK:</span>
           
@@ -446,7 +428,6 @@ export default function ChapterReadView({
             </button>
           )}
 
-          {/* Picker of active premium narrator voice */}
           <div className="hidden lg:flex items-center border-l border-[#2D3139]/60 pl-2 ml-0.5 max-w-[130px]">
             <select
               value={selectedElevenVoice}
@@ -468,7 +449,6 @@ export default function ChapterReadView({
             </select>
           </div>
 
-          {/* Speed tuning pills inside player */}
           <div className="hidden md:flex items-center gap-1 border-l border-[#2D3139]/60 pl-1.5 ml-1">
             <button
               onClick={() => handleChangeSpeed(1.0)}
@@ -516,14 +496,12 @@ export default function ChapterReadView({
           </button>
         </div>
 
-        {/* Barra de progresso horizontal baseada no scroll da página */}
         <div 
           className="absolute bottom-0 left-0 h-[3px] bg-gradient-to-r from-[#CBB26A] via-[#E6D4A5] to-[#CBB26A] transition-all duration-75 ease-out shadow-[0_1px_5px_rgba(203,178,106,0.4)]"
           style={{ width: `${scrollProgress}%` }}
         />
       </nav>
 
-      {/* RENDER ALERTS */}
       {showTtsAlert && (
         <div className="fixed top-28 left-6 right-6 md:left-auto md:right-6 z-50 p-4 rounded-xl bg-orange-950/90 border border-orange-500/40 text-stone-200 text-xs font-sans max-w-sm shadow-xl flex items-start gap-2.5 animate-bounce">
           <Lock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
@@ -536,7 +514,6 @@ export default function ChapterReadView({
         </div>
       )}
 
-      {/* FLOAT WAVE VISUALIZER BADGE WHEN COMMENCING SPEECH */}
       {isSpeaking && !isPaused && (
         <div className="fixed bottom-6 left-6 z-40 bg-[#12141C] border border-[#2D3139]/80 rounded-xl p-3 shadow-lg flex items-center gap-3 animate-fade-in text-xs font-mono font-bold text-[#E2E8F0]">
           <span className={`w-2.5 h-2.5 ${isUsingNativeFallback ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400 animate-ping'} rounded-full shrink-0`} />
@@ -649,7 +626,6 @@ export default function ChapterReadView({
             </div>
           </div>
 
-          {/* Reading Lens Tools */}
           <div className="mt-4 pt-4 border-t border-current/10">
             <span className="block font-bold tracking-wider uppercase mb-2 opacity-80 flex items-center gap-1.5 text-xs">
               <span>Lupa de Leitura</span>
@@ -713,7 +689,6 @@ export default function ChapterReadView({
         </div>
       )}
 
-      {/* Floating zoom badge */}
       {!enableLens && (
         <div className="fixed bottom-6 right-6 z-40">
           <button
@@ -802,7 +777,6 @@ export default function ChapterReadView({
           )}
         </section>
 
-        {/* Chapter specific comments section */}
         <div className="max-w-4xl mx-auto mt-16 pb-12 text-[#E2E8F0]" id="chapter-comments-addon-section">
           <BookCommentsSection 
             book={book}

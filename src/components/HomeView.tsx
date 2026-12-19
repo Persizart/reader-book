@@ -51,14 +51,12 @@ export default function HomeView({
   const [readingHistory, setReadingHistory] = useState<any[]>([]);
   const [isAllThemesOpen, setIsAllThemesOpen] = useState(false);
 
-  // Integrate props seamlessly fallbacking to local states
   const selectedGenre = passedSelectedGenre !== undefined ? passedSelectedGenre : localSelectedGenre;
   const setSelectedGenre = onSelectGenre !== undefined ? onSelectGenre : setLocalSelectedGenre;
 
   const choicesRef = useRef<HTMLDivElement>(null);
   const recsRef = useRef<HTMLDivElement>(null);
 
-  // Load reading history on mount/book list updates
   useEffect(() => {
     try {
       const historyJSON = localStorage.getItem('readerBook_readingHistory');
@@ -105,7 +103,6 @@ export default function HomeView({
     });
   }, [publicBooks, searchQuery, selectedGenre]);
 
-  // Horizontal scroll helpers
   const handleScroll = (ref: RefObject<HTMLDivElement | null>, direction: 'left' | 'right') => {
     if (ref.current) {
       const scrollAmount = direction === 'left' ? -380 : 380;
@@ -113,8 +110,6 @@ export default function HomeView({
     }
   };
 
-  // 1. "Continue Lendo" data preparation
-  // Find the actual active book matches from our current book list
   const activeHistoryBooks = useMemo(() => {
     return readingHistory
       .map(hist => {
@@ -130,8 +125,6 @@ export default function HomeView({
       .filter(Boolean) as Array<{ book: Book, chapterIdx: number, chapterTitle: string, timestamp: string }>;
   }, [readingHistory, books]);
 
-  // Primary active book to render on the left of "Continue Lendo"
-  // If there's none in history, fallback to our first public book as a smart recommendation!
   const primaryContinueBook = activeHistoryBooks[0] || (publicBooks[0] ? {
     book: publicBooks[0],
     chapterIdx: 0,
@@ -139,27 +132,22 @@ export default function HomeView({
     isRecommendation: true
   } : null);
 
-  // 2. "As melhores escolhas para você" (Asymmetric dynamic layout matching user uploaded bento grid)
-  // Sort books by popularity (or likes) for "Melhores Escolhas"
   const bestChoicesBooks = useMemo(() => {
     return [...publicBooks]
       .sort((a, b) => ((b.likesCount || 0) + (b.viewsCount || 0)) - ((a.likesCount || 0) + (a.viewsCount || 0)));
   }, [publicBooks]);
 
-  // Construct alternating columns: Column 0: Single Large, Column 1: Stacked Small, Column 2: Single Large...
   const bentoColumns = useMemo(() => {
     const cols: Array<{ type: 'single' | 'stacked', items: Book[] }> = [];
     let idx = 0;
     while (idx < bestChoicesBooks.length) {
       if (cols.length % 2 === 0) {
-        // Even indices: single prominent card
         cols.push({
           type: 'single',
           items: [bestChoicesBooks[idx]]
         });
         idx += 1;
       } else {
-        // Odd indices: two smaller stacked cards
         cols.push({
           type: 'stacked',
           items: [bestChoicesBooks[idx], bestChoicesBooks[idx + 1]].filter(Boolean)
@@ -195,7 +183,6 @@ export default function HomeView({
 
   return (
     <div className="w-full max-w-6xl mx-auto px-4 py-8 md:py-12 animate-fade-in text-[#E2E8F0] space-y-16">
-      {/* Platform Broadcast Announcement Banner */}
       {globalBanner && (
         <div className="bg-gradient-to-r from-yellow-950/40 via-[#12141C] to-yellow-950/40 border border-[#CBB26A]/40 rounded-2xl p-4.5 text-xs text-[#E2E8F0] flex items-center justify-between gap-4 shadow-lg animate-fade-in relative overflow-hidden" id="admin-broadcast-banner-home">
           <div className="absolute top-0 left-0 w-1.5 h-full bg-[#CBB26A]"></div>
@@ -218,7 +205,6 @@ export default function HomeView({
         </div>
       )}
 
-      {/* 1. Hero Section */}
       <section className="text-center relative py-6 mb-4" id="library-hero">
         <span className="text-[#CBB26A] text-xs font-bold tracking-[0.25em] uppercase mb-3 block">
           Plataforma Literária de Autores Independentes
@@ -231,7 +217,6 @@ export default function HomeView({
         </p>
       </section>
 
-      {/* Explorar Todo o Acervo Section (Repositioned here between Hero and Popular Books) */}
       <section className="space-y-6 border-b border-[#2D3139]/30 pb-10" id="library-search-panel">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
@@ -272,7 +257,6 @@ export default function HomeView({
           </div>
         )}
 
-        {/* Collapsible Gêneros / Temas Catalog Drawer */}
         {isAllThemesOpen && (
           <div className="bg-[#0F1115] border border-[#2D3139] rounded-xl p-5 md:p-6 shadow-xl animate-fade-in space-y-4" id="all-genres-themes-selector">
             <div className="flex justify-between items-center pb-2 border-b border-[#2D3139]/40">
@@ -402,24 +386,19 @@ export default function HomeView({
         )}
       </section>
 
-      {/* 2. 3D Coverflow Billboard Section */}
       {publicBooks.length > 0 && (
         <BookCarousel3D books={publicBooks} onSelectBook={onSelectBook} />
       )}
 
-      {/* 3. "CONTINUE LENDO" Shelf (Reproduces layout from user-provided mockup) */}
       <section className="space-y-6" id="continue-reading-shelf">
         <h2 className="font-serif text-lg md:text-xl font-bold text-white tracking-wide">
           Continue lendo
         </h2>
 
-        {/* 3D Bookshelf Layout */}
         <div className="relative pt-6 pb-6 mt-2">
-          {/* Shelf Base Background (Wooden/Sleek look) */}
           <div className="absolute bottom-[24px] left-0 right-0 h-4 bg-gradient-to-b from-[#1C1F2D] to-[#0A0B0D] border-t-2 border-[#2D3139]/80 rounded-t-md shadow-[0_20px_30px_rgba(0,0,0,0.8)] z-0" />
           <div className="absolute bottom-[10px] left-4 right-4 h-3 bg-black/60 blur-md z-0" />
 
-          {/* Scrollable Books Container */}
           <div className="relative z-10 flex gap-6 sm:gap-10 overflow-x-auto no-scrollbar snap-x snap-mandatory px-6 pb-2 pt-4 items-end min-h-[240px] bg-[#040404]">
             {activeHistoryBooks.length > 0 ? (
               activeHistoryBooks.map((item, idx) => (
@@ -434,16 +413,13 @@ export default function HomeView({
                   }}
                   className="snap-center flex-shrink-0 flex flex-col items-center relative group/book cursor-pointer transition-transform duration-300 hover:-translate-y-4"
                 >
-                  {/* Book Cover with 3D shadow and perspective */}
                   <div className="relative shadow-[-10px_10px_20px_rgba(0,0,0,0.7)] group-hover:shadow-[-5px_20px_30px_rgba(0,0,0,0.9)] transition-all duration-300 transform-gpu group-hover:-rotate-y-12 perspective-1000">
                     <BookCover book={item.book} size="md" className="w-[110px] h-[165px] sm:w-[130px] sm:h-[195px] object-cover rounded-sm border-r border-[#2D3139]/50" />
                     
-                    {/* Spine highlight for 3D effect */}
                     <div className="absolute inset-y-0 left-0 w-1 bg-white/20 rounded-l-sm blur-[1px]" />
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors rounded-sm pointer-events-none" />
                   </div>
                   
-                  {/* Info Panel under the book */}
                   <div className="w-[110px] sm:w-[130px] text-center mt-3 p-2 bg-[#02020d] border border-[#2D3139]/50 rounded-lg shadow-sm backdrop-blur-sm group-hover:border-[#CBB26A]/40 transition-colors">
                     <h3 className="font-serif font-bold text-xs text-white truncate group-hover:text-[#CBB26A] transition-colors mb-1">
                       {item.book.title}
@@ -465,16 +441,13 @@ export default function HomeView({
                   }}
                   className="snap-center flex-shrink-0 flex flex-col items-center relative group/book cursor-pointer transition-transform duration-300 hover:-translate-y-4"
                 >
-                  {/* Book Cover with 3D shadow and perspective */}
                   <div className="relative shadow-[-10px_10px_20px_rgba(0,0,0,0.7)] group-hover:shadow-[-5px_20px_30px_rgba(0,0,0,0.9)] transition-all duration-300 transform-gpu group-hover:-rotate-y-12 perspective-1000">
                     <BookCover book={primaryContinueBook.book} size="md" className="w-[110px] h-[165px] sm:w-[130px] sm:h-[195px] object-cover rounded-sm border-r border-[#2D3139]/50" />
                     
-                    {/* Spine highlight for 3D effect */}
                     <div className="absolute inset-y-0 left-0 w-1 bg-white/20 rounded-l-sm blur-[1px]" />
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors rounded-sm pointer-events-none" />
                   </div>
                   
-                  {/* Info Panel under the book */}
                   <div className="w-[110px] sm:w-[130px] text-center mt-3 p-2 bg-[#02020d] border border-[#2D3139]/50 rounded-lg shadow-sm backdrop-blur-sm group-hover:border-[#CBB26A]/40 transition-colors">
                     <h3 className="font-serif font-bold text-xs text-white truncate group-hover:text-[#CBB26A] transition-colors mb-1">
                       {primaryContinueBook.book.title}
@@ -502,7 +475,6 @@ export default function HomeView({
         </div>
       </section>
 
-      {/* 4. "AS MELHORES ESCOLHAS PARA VOCÊ" Bento Slider Shelf (Dynamic Covers flow with Slider arrows) */}
       {bestChoicesBooks.length > 0 && (
         <section className="space-y-4 relative group/slider" id="best-choices-slider-shelf">
           <div className="flex justify-between items-end">
@@ -513,7 +485,6 @@ export default function HomeView({
               <p className="text-xs text-gray-400 mt-0.5">As obras mais recomendadas e valorizadas da rede de autores independentes</p>
             </div>
 
-            {/* Slider triggers */}
             <div className="flex gap-1.5">
               <button 
                 onClick={() => handleScroll(choicesRef, 'left')}
@@ -532,7 +503,6 @@ export default function HomeView({
             </div>
           </div>
 
-          {/* Asymmetric Bento Coverflow Slider wrapper */}
           <div 
             ref={choicesRef}
             className="w-full flex gap-4 overflow-x-auto select-none no-scrollbar py-3 scroll-smooth [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
@@ -564,7 +534,6 @@ export default function HomeView({
                   </div>
                 );
               } else {
-                // Stacked covers (two items)
                 return (
                   <div 
                     key={`bento-stacked-col-${colIdx}`}
@@ -598,7 +567,6 @@ export default function HomeView({
         </section>
       )}
 
-      {/* 5. "RECOMENDAÇÕES PARA VOCÊ" Shelf (Netflix-style scrollable shelf) */}
       {publicBooks.length > 0 && (
         <section className="space-y-4 relative group/slider" id="recomms-slider-shelf">
           <div className="flex justify-between items-end">
@@ -609,7 +577,6 @@ export default function HomeView({
               <p className="text-xs text-gray-400 mt-0.5">Obras recomendadas fresquinhas direto das escrivaninhas das nossas estrelas</p>
             </div>
 
-            {/* Scroll Triggers */}
             <div className="flex gap-1.5">
               <button 
                 onClick={() => handleScroll(recsRef, 'left')}

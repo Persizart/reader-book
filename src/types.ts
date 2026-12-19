@@ -7,12 +7,12 @@ export interface Chapter {
 export interface BookComment {
   id: string;
   bookId: string;
-  chapterIndex?: number; // Check if the comment belongs to a chapter instead of the general book page
+  chapterIndex?: number;
   userId: string;
   userName: string;
   userTitle?: string;
   userPlan?: string;
-  userPhoto?: string; // Author dynamic profile image/avatar URL
+  userPhoto?: string;
   content: string;
   createdAt: string;
 }
@@ -21,7 +21,6 @@ export type SubscriptionPlanType = 'silver' | 'bronze' | 'diamond' | 'ruby' | nu
 
 export function getEffectiveBadge(profile: UserProfile | null | undefined): SubscriptionPlanType {
   if (!profile) return null;
-  // If subscription has expired, they get no badge
   if (profile.subscriptionExpiresAt && new Date(profile.subscriptionExpiresAt).getTime() < Date.now()) {
     return null;
   }
@@ -35,7 +34,6 @@ export function getEffectiveBadge(profile: UserProfile | null | undefined): Subs
     if (months >= 1) return 'bronze';
   }
   
-  // Backward compatibility with legacy plans if months not explicitly set
   return profile.subscriptionPlan;
 }
 
@@ -49,17 +47,17 @@ export interface UserProfile {
   availableBoostsCount: number;
   customBadge: SubscriptionPlanType;
   purchasedBookIds: string[];
-  earnings: number; // Balance from book sales
-  walletBalance: number; // For buying books inside the platform
-  themePreference?: string; // Custom customization setting
-  completedBookIds?: string[]; // Book IDs finished by the reader
-  customTitle?: string; // Currently equipped title/role of achievements
-  premiumActiveMonths?: number; // Cumulative active Premium subscription months
-  dismissedNotificationIds?: string[]; // Persistent notification dismissals
-  bio?: string; // Biography/About me section
-  favoriteGenre?: string; // Preferred literature genre
-  subscriptionCancelAtPeriodEnd?: boolean; // True if subscription autorenew is turned off but user still has days left
-  subscriptionId?: string; // Active Mercado Pago preapproval subscription ID
+  earnings: number;
+  walletBalance: number;
+  themePreference?: string;
+  completedBookIds?: string[];
+  customTitle?: string;
+  premiumActiveMonths?: number;
+  dismissedNotificationIds?: string[];
+  bio?: string;
+  favoriteGenre?: string;
+  subscriptionCancelAtPeriodEnd?: boolean;
+  subscriptionId?: string;
 }
 
 export interface Book {
@@ -79,14 +77,12 @@ export interface Book {
   likesCount?: number;
   viewsCount?: number;
 
-  // Book selling features
   isForSale?: boolean;
   salePrice?: number;
   salesCount?: number;
 
-  // Premium Boost feature
-  boostedUntil?: string; // ISO String for boost expiry (each boost lasts 1 day)
-  pdfUrl?: string; // Optional URL for PDF document
+  boostedUntil?: string;
+  pdfUrl?: string;
 }
 
 export interface ReaderSettings {
@@ -96,7 +92,7 @@ export interface ReaderSettings {
 }
 
 export interface UserInteraction {
-  id: string; // Composite: `userId_bookId_type`
+  id: string;
   userId: string;
   bookId: string;
   type: 'like' | 'favorite' | 'save';
@@ -105,8 +101,8 @@ export interface UserInteraction {
 
 export const FEATURES_CONFIG = {
   enablePlanSales: false,
-  enableAdsTab: false, // Quando for true, reabilita a aba de Anúncios e todo fluxo correspondente
-  enableHighlights: false, // Quando for true, reabilita a área visual de Destaques Gerais
+  enableAdsTab: false,
+  enableHighlights: false,
 };
 
 

@@ -2,12 +2,10 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Global Safety Net (Default-deny catch-all)
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Reusable safety gates and validation helpers
     function isValidId(id) {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -92,7 +90,6 @@ service cloud.firestore {
              (data.walletBalance is int || data.walletBalance is float);
     }
 
-    // Rules for the user_profiles collection
     match /user_profiles/{userId} {
       allow get: if isSignedIn() && (userId == request.auth.uid || isAdminEmail());
       allow list: if isAdminEmail();
@@ -102,11 +99,9 @@ service cloud.firestore {
       );
     }
 
-    // Rules for the books collection
     match /books/{bookId} {
       allow read: if resource.data.isPublic == true || (isSignedIn() && resource.data.creatorId == request.auth.uid);
       
-      // Allow create if signed in and valid schema representation
       allow create: if isSignedIn() && 
                     isValidId(bookId) && 
                     isValidBook(request.resource.data) && 
@@ -114,7 +109,6 @@ service cloud.firestore {
                     request.resource.data.createdAt is string && 
                     request.resource.data.updatedAt is string;
                     
-      // Allow update maintaining historical consistency or restoring backups cleanly
       allow update: if isSignedIn() && 
                     isValidId(bookId) && 
                     isValidBook(request.resource.data) && 
@@ -124,11 +118,9 @@ service cloud.firestore {
                     request.resource.data.updatedAt is string && 
                     (!request.resource.data.keys().hasAny(['id']) || request.resource.data.id == resource.data.id);
                     
-      // Allow delete if authenticated creator
       allow delete: if isSignedIn() && isValidId(bookId) && resource.data.creatorId == request.auth.uid;
     }
 
-    // Rules for the interactions collection
     match /interactions/{interactionId} {
       allow read: if isSignedIn();
       
@@ -142,7 +134,6 @@ service cloud.firestore {
                     resource.data.userId == request.auth.uid;
     }
 
-    // Rules for the comments collection
     match /comments/{commentId} {
       allow read: if isSignedIn();
       
@@ -158,7 +149,6 @@ service cloud.firestore {
                      get(/databases/$(database)/documents/books/$(resource.data.bookId)).data.creatorId == request.auth.uid);
     }
 
-    // Rules for the notifications collection
     match /notifications/{notificationId} {
       allow read: if true;
       allow create, update: if isAdminEmail() &&

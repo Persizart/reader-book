@@ -191,12 +191,10 @@ export default function BookModal({ book, onClose, onSave }: BookModalProps) {
     setUploadingCover(true);
     
     try {
-      // Compress first to optimize memory and keep within the <1MB Firestore limit
       const { dataUrl } = await compressImage(file);
       if (dataUrl) {
         setCover(dataUrl);
       } else {
-        // Fallback: read original file as base64 DataURL directly
         const reader = new FileReader();
         reader.onload = (e) => {
           setCover(e.target?.result as string);
@@ -205,7 +203,6 @@ export default function BookModal({ book, onClose, onSave }: BookModalProps) {
       }
     } catch (err: any) {
       console.error("Erro ao processar imagem:", err);
-      // Ultimate absolute fallback: read the file as DataURL directly
       const reader = new FileReader();
       reader.onload = (e) => {
         setCover(e.target?.result as string);

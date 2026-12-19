@@ -15,7 +15,7 @@ interface BookCommentsSectionProps {
   userProfile?: UserProfile | null;
   onLoginTrigger: () => void;
   userRole?: 'admin' | 'leitor';
-  chapterIndex?: number; // Optional chapter selector
+  chapterIndex?: number;
 }
 
 export default function BookCommentsSection({
@@ -40,7 +40,6 @@ export default function BookCommentsSection({
       if (list) {
         setComments(list);
         
-        // Fetch up-to-date profiles for all unique commenters
         const uniqueUserIds = Array.from(new Set(list.map(c => c.userId)));
         const profilesMap: Record<string, UserProfile> = {};
         await Promise.all(
@@ -105,7 +104,6 @@ export default function BookCommentsSection({
       newComment.userPhoto = activePhoto;
     }
 
-    // Resolve the active subscriber badge based on membership duration (time-based progression)
     const activeBadge = getEffectiveBadge(userProfile);
     if (activeBadge) {
       newComment.userPlan = activeBadge;
@@ -142,7 +140,6 @@ export default function BookCommentsSection({
     }
   };
 
-  // Human-readable relative time formatting
   const formatTimeAgo = (isoStr: string) => {
     try {
       const date = new Date(isoStr);
@@ -168,7 +165,6 @@ export default function BookCommentsSection({
     }
   };
 
-  // Define access rights: Can delete if currentUser owns comment, owns book, or is admin
   const canDeleteComment = (cmt: BookComment) => {
     if (!currentUser) return false;
     const isOwner = cmt.userId === currentUser.uid;
@@ -186,12 +182,10 @@ export default function BookCommentsSection({
         <h3 className="font-serif text-lg font-bold text-white font-sans">Comentários e Resenhas ({comments.length})</h3>
       </div>
 
-      {/* Post comment form */}
       <div className="mb-8" id="comment-form-container">
         {currentUser ? (
           <form onSubmit={handleSubmitComment} className="space-y-3.5">
             <div className="flex gap-3.5">
-              {/* Render the commenter's smaller Premium Star-Shield Badge if they are a subscriber */}
               {userProfile?.subscriptionPlan ? (
                 <div className="shrink-0 pt-0.5 select-none hidden sm:block">
                   <PremiumBadge 
@@ -273,7 +267,6 @@ export default function BookCommentsSection({
         )}
       </div>
 
-      {/* CSS Animations style tag for commenter ranks/titles */}
       <style>{`
         @keyframes shimmer-sweep {
           0% { transform: translateX(-100%); }
@@ -320,7 +313,6 @@ export default function BookCommentsSection({
         }
       `}</style>
 
-      {/* Comments List Container */}
       {loading ? (
         <div className="text-center py-6">
           <div className="w-5 h-5 border-2 border-t-transparent border-[#CBB26A] rounded-full animate-spin mx-auto"></div>
@@ -335,7 +327,6 @@ export default function BookCommentsSection({
             const activePlan = profile ? getEffectiveBadge(profile) : cmt.userPlan;
             const activeTitle = profile?.customTitle || cmt.userTitle;
 
-            // Generate initials details for beautiful fallback avatar circles
             const firstLetter = activeName ? activeName.charAt(0).toUpperCase() : 'L';
             const colors = [
               'from-purple-600 to-indigo-600',
@@ -353,7 +344,6 @@ export default function BookCommentsSection({
                 className="p-4 bg-[#181B24] border border-[#232731] rounded-xl flex gap-3.5 items-start relative group transition-colors hover:border-[#2D3139]"
                 id={`comment-row-${cmt.id}`}
               >
-                {/* Left side: Actual user profile picture display (or custom gradient-initials avatar) */}
                 {activePhoto ? (
                   <img 
                     src={activePhoto} 
@@ -367,7 +357,6 @@ export default function BookCommentsSection({
                   </div>
                 )}
 
-                {/* Comment main box */}
                 <div className="flex-1 min-w-0 pr-6">
                   <div className="flex flex-wrap items-center gap-2 mb-2 font-sans">
                     <span className={`text-xs font-bold ${
@@ -380,7 +369,6 @@ export default function BookCommentsSection({
                       {activeName}
                     </span>
                     
-                    {/* Display micro Star-Shield premium badge next to commenter name */}
                     {activePlan && (
                       <div className="shrink-0 select-none overflow-visible w-7 h-7 -my-2 transform scale-75 pt-0.5 flex items-center justify-center">
                         <PremiumBadge 
@@ -390,7 +378,6 @@ export default function BookCommentsSection({
                       </div>
                     )}
 
-                    {/* Highly animated, beautiful glowing Cargo/Title with professional star theme */}
                     {activeTitle ? (
                       <span className="inline-flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-widest py-0.5 px-2 rounded-full border border-yellow-500/40 bg-gradient-to-r from-yellow-500/10 via-amber-500/10 to-yellow-500/10 text-yellow-300 shadow-[0_0_12px_rgba(234,179,8,0.25)] select-none relative overflow-hidden">
                         <span className="bg-gradient-to-r from-yellow-200 via-amber-200 to-yellow-100 bg-clip-text text-transparent">{activeTitle}</span>
@@ -405,14 +392,12 @@ export default function BookCommentsSection({
                       )
                     )}
 
-                    {/* Creator / Author role stamp */}
                     {cmt.userId === book.creatorId && (
                       <span className="bg-gradient-to-r from-[#CBB26A]/20 to-[#af9a56]/20 border border-[#CBB26A]/40 text-[#CBB26A] text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full flex items-center gap-0.5 select-none shadow-[0_0_8px_rgba(203,178,106,0.1)]">
                         Autor
                       </span>
                     )}
 
-                    {/* Highly requested "Super Leitor" seal/badge for Silver, Ruby, and Diamond tiers */}
                     {activePlan && (activePlan === 'silver' || activePlan === 'diamond' || activePlan === 'ruby') && (
                       <span className="inline-flex items-center gap-0.5 text-[9px] font-black uppercase tracking-wider py-0.5 px-2 rounded-full border border-teal-500/40 bg-teal-500/10 text-teal-300 shadow-[0_0_8px_rgba(20,184,166,0.25)] select-none animate-pulse">
                         <Award className="w-2.5 h-2.5 text-teal-400" />
@@ -430,7 +415,6 @@ export default function BookCommentsSection({
                   </p>
                 </div>
 
-                {/* Comment quick admin or owner delete action */}
                 {canDeleteComment(cmt) && (
                   <button
                     onClick={(e) => {

@@ -102,7 +102,6 @@ export default function Navbar({
           </span>
         </div>
 
-        {/* Explorar Dropdown (Wattpad-Style Columns Layout) */}
         <div className="relative" ref={explorarRef} id="nav-explorar-dropdown">
           <button
             onClick={() => setIsExplorarOpen(!isExplorarOpen)}
@@ -168,7 +167,6 @@ export default function Navbar({
           <span className="hidden sm:inline">Início</span>
         </button>
 
-        {/* Escrever Dropdown */}
         <div className="relative" ref={escreverRef} id="nav-escrever-dropdown">
           <button
             onClick={() => {
@@ -283,11 +281,9 @@ export default function Navbar({
                 <ChevronDown className={`w-3.5 h-3.5 text-gray-500 transition-transform duration-200 ${isProfileOpen ? 'rotate-180' : ''}`} />
               </div>
 
-              {/* Floating Profile Options Dropdown Menu */}
               {isProfileOpen && (
                 <div className="absolute right-0 top-full mt-2.5 w-56 bg-[var(--color-card-value)] border border-[var(--color-border-value)] rounded-xl shadow-2xl z-50 animate-fade-in text-left overflow-hidden py-1">
                   
-                  {/* Option 1: Meu Perfil */}
                   <button
                     onClick={() => {
                       onNavigate('profile');
@@ -298,7 +294,6 @@ export default function Navbar({
                     Meu perfil
                   </button>
 
-                  {/* Option: Atualizações */}
                   <button
                     onClick={() => {
                       onNavigate('notificacoes');
@@ -314,7 +309,6 @@ export default function Navbar({
                     )}
                   </button>
 
-                  {/* Option 4: Biblioteca */}
                   <button
                     onClick={() => {
                       onNavigate('profile');
@@ -327,7 +321,6 @@ export default function Navbar({
 
                   <div className="border-t border-[var(--color-border-value)]/70 my-1"></div>
 
-                  {/* Option 5: Idioma: Português */}
                   <div className="w-full text-left px-4 py-2 text-xs sm:text-sm font-medium text-[var(--color-ink-value)]/90 hover:bg-gray-500/10 hover:text-[var(--color-ink-value)] transition-all cursor-pointer flex justify-between items-center"
                     onClick={() => {
                       alert("O idioma padrão do aplicativo é Português (Brasil).");
@@ -336,7 +329,6 @@ export default function Navbar({
                     <span>Idioma: Português</span>
                   </div>
 
-                  {/* Option: Aparência */}
                   <div 
                     onClick={(e) => {
                       e.stopPropagation();
@@ -353,7 +345,6 @@ export default function Navbar({
                     }</span>
                   </div>
 
-                  {/* Option 6: Ajuda */}
                   <button
                     onClick={() => {
                       onNavigate('ajuda');
@@ -364,7 +355,6 @@ export default function Navbar({
                     Ajuda
                   </button>
 
-                  {/* Option 7: Configurações */}
                   <button
                     onClick={() => {
                       onNavigate('settings');
@@ -375,7 +365,6 @@ export default function Navbar({
                     Configurações
                   </button>
 
-                  {/* Extra Option for Admin Panel inside settings for easy access */}
                   {currentUser.email?.toLowerCase() === 'xandyomg@outlook.com.br' && (
                     <button
                       onClick={() => {
@@ -388,7 +377,6 @@ export default function Navbar({
                     </button>
                   )}
 
-                  {/* Option 8: Fazer logout */}
                   <button
                     onClick={() => {
                       setIsProfileOpen(false);

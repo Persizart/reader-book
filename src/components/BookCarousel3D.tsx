@@ -18,13 +18,12 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
 
   const carouselRef = useRef<HTMLDivElement>(null);
 
-  // Filter books to only display public ones AND sort by popularity: high views and likes first!
   const carouselBooks = [...books]
     .filter(b => b.isPublic !== false)
     .sort((a, b) => {
       const popularityA = (a.likesCount || 0) + (a.viewsCount || 0);
       const popularityB = (b.likesCount || 0) + (b.viewsCount || 0);
-      return popularityB - popularityA; // Descending
+      return popularityB - popularityA;
     });
 
   useEffect(() => {
@@ -35,7 +34,6 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
   }, [carouselBooks.length, hasInitializedIndex]);
 
   useEffect(() => {
-    // If the active index is out of bounds due to books length change, reset it
     if (activeIndex >= carouselBooks.length) {
       setActiveIndex(Math.max(0, carouselBooks.length - 1));
     }
@@ -51,7 +49,6 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
     setActiveIndex((prev) => (prev - 1 + carouselBooks.length) % carouselBooks.length);
   };
 
-  // Drag Handlers - Mouse
   const handleMouseDown = (e: MouseEvent) => {
     setIsDragging(true);
     setStartX(e.clientX);
@@ -75,7 +72,6 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
     setDragDiff(0);
   };
 
-  // Drag Handlers - Touch
   const handleTouchStart = (e: TouchEvent) => {
     setIsDragging(true);
     setStartX(e.touches[0].clientX);
@@ -99,7 +95,6 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
     setDragDiff(0);
   };
 
-  // Handle global mouse up to stop drag if released outside
   useEffect(() => {
     const handleGlobalUp = () => {
       if (isDragging) {
@@ -115,7 +110,6 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
 
   return (
     <section className="relative w-full max-w-5xl mx-auto py-12 px-4 flex flex-col items-center overflow-hidden" id="3d-book-carousel">
-      {/* Decorative background lights */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-gradient-to-r from-[#CBB26A]/5 to-transparent rounded-full blur-3xl -z-10 pointer-events-none"></div>
 
       <div className="text-center mb-8">
@@ -124,7 +118,6 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
         </h2>
       </div>
 
-      {/* The 3D Coverflow Container with Perspective */}
       <div 
         ref={carouselRef}
         onMouseDown={handleMouseDown}
@@ -136,7 +129,6 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
         className="relative w-full h-[380px] md:h-[450px] flex items-center justify-center select-none overflow-hidden cursor-grab active:cursor-grabbing"
         style={{ perspective: '1200px' }}
       >
-        {/* Navigation Arrows */}
         <button
           onClick={(e) => { e.stopPropagation(); handlePrev(); }}
           className="absolute left-2 md:left-6 z-50 p-2.5 rounded-full bg-[#101217]/85 hover:bg-[#CBB26A] text-gray-400 hover:text-black border border-[#2D3139]/80 shadow-md transition-all active:scale-95 cursor-pointer flex items-center justify-center"
@@ -153,7 +145,6 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
           <ChevronRight className="w-5 h-5" />
         </button>
 
-        {/* Outer transform-style layout */}
         <div 
           className="relative w-full h-full flex items-center justify-center"
           style={{ transformStyle: 'preserve-3d' }}
@@ -162,10 +153,8 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
             const offset = index - activeIndex;
             const absOffset = Math.abs(offset);
 
-            // Hide cards too far off screen to preserve beautiful space and speed
             if (absOffset > 4) return null;
 
-            // Apply dragging dynamics on the active slide and adjacent ones
             const baseTranslateX = offset * 180;
             const activeDragModifier = isDragging ? dragDiff * 0.4 : 0;
             const translateX = baseTranslateX + activeDragModifier;
@@ -205,15 +194,12 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
                     className="w-full h-full object-cover rounded-2xl pointer-events-none" 
                   />
                   
-                  {/* Subtle lighting spine on the left edge of each book cover */}
                   <div className="absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-black/40 via-black/15 to-transparent pointer-events-none rounded-l-2xl"></div>
                   
-                  {/* Glass highlight overlay for centered card */}
                   {offset === 0 && (
                     <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/5 to-white/10 opacity-70 pointer-events-none" />
                   )}
 
-                  {/* Ribbon or Badge indicators on the book itself for likes/votes */}
                   {offset === 0 && (
                     <div className="absolute top-3 left-3 bg-[#101217]/95 text-[#CBB26A] text-[9px] font-mono px-2 py-0.5 rounded border border-[#CBB26A]/30 flex items-center gap-1 shadow z-10 font-bold backdrop-blur">
                       <Star className="w-2.5 h-2.5 fill-current" />
@@ -233,7 +219,6 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
         </div>
       </div>
 
-      {/* Highlighted Focused Book Information Details below the 3D deck */}
       {currentBook && (
         <AnimatePresence mode="wait">
           <motion.div
@@ -258,7 +243,6 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
               </p>
             )}
 
-            {/* Metrics Row */}
             <div className="flex gap-3 sm:gap-4 items-center justify-center mt-3 mb-2 text-xs text-gray-300 font-mono">
               <span className="flex items-center gap-1.5 bg-[#151720] border border-[#2D3139]/60 px-3 py-1 rounded-lg text-gray-300 font-medium select-none">
                 <Eye className="w-3.5 h-3.5 text-white" />
@@ -285,7 +269,6 @@ export default function BookCarousel3D({ books, onSelectBook }: BookCarousel3DPr
         </AnimatePresence>
       )}
 
-      {/* Decorative Navigation Slide Dots */}
       <div className="flex gap-1.5 mt-8 items-center justify-center">
         {carouselBooks.map((_, idx) => (
           <button

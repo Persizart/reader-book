@@ -28,13 +28,11 @@ import { getStorage } from 'firebase/storage';
 import { Book, UserInteraction, UserProfile, BookComment } from '../types';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-// Initialize Firebase
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId); /* CRITICAL */
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth();
 export const storage = getStorage(app);
 
-// Test connection on boot as mandated by SKILL.md
 export function checkIfQuotaExceeded(error: unknown): void {
   const errMsg = error instanceof Error ? error.message : String(error);
   if (errMsg.toLowerCase().includes('quota') || errMsg.toLowerCase().includes('exceeded')) {
@@ -45,11 +43,9 @@ export function checkIfQuotaExceeded(error: unknown): void {
 
 async function testConnection() {
   try {
-    // Attempt to query the public 'books' collection (limit 1) which is permitted by rules
     const booksQuery = query(collection(db, 'books'), limit(1));
     await getDocs(booksQuery);
     
-    // Connection successful and quota is fine! Reset flag
     localStorage.setItem('readerbook_firestore_quota_exceeded', 'false');
     window.dispatchEvent(new Event('readerbook_firestore_quota_update'));
   } catch (error) {
@@ -67,7 +63,6 @@ async function testConnection() {
 }
 testConnection();
 
-// Operation types for error handling
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',
@@ -94,7 +89,6 @@ interface FirestoreErrorInfo {
   };
 }
 
-// Global firestore error mapper matching our Skill standards
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
   checkIfQuotaExceeded(error);
   const errInfo: FirestoreErrorInfo = {
@@ -117,7 +111,6 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Sign-In with Google handler
 export async function logInWithGoogle(): Promise<User> {
   const provider = new GoogleAuthProvider();
   try {
@@ -129,14 +122,11 @@ export async function logInWithGoogle(): Promise<User> {
   }
 }
 
-// Register with Email/Password handler
 export async function signUpWithEmail(email: string, password: string, displayName: string): Promise<User | null> {
   try {
     const result = await createUserWithEmailAndPassword(auth, email, password);
     if (result.user) {
-      // First update the Auth profile's display name
       await updateProfile(result.user, { displayName });
-      // Force immediate creation/synchronization of the Firestore user profile
       await fetchUserProfileFirestore(result.user.uid, email, displayName);
     }
     return result.user;
@@ -146,7 +136,6 @@ export async function signUpWithEmail(email: string, password: string, displayNa
   }
 }
 
-// Sign-in with Email/Password handler
 export async function signInWithEmail(email: string, password: string): Promise<User | null> {
   try {
     const result = await signInWithEmailAndPassword(auth, email, password);
@@ -157,7 +146,6 @@ export async function signInWithEmail(email: string, password: string): Promise<
   }
 }
 
-// Log out handler
 export async function logOutUser(): Promise<void> {
   try {
     await signOut(auth);
@@ -166,12 +154,8 @@ export async function logOutUser(): Promise<void> {
   }
 }
 
-// Firestore operations for Books
 const BOOKS_COLLECTION = 'books';
 
-/**
- * Fetch all books from Firestore/PostgreSQL ordered by createdAt descending
- */
 export async function fetchBooksFirestore(): Promise<Book[]> {
   try {
     const res = await fetch('/api/db/books');
@@ -192,9 +176,6 @@ export async function fetchBooksFirestore(): Promise<Book[]> {
   }
 }
 
-/**
- * Fetch public books only (where isPublic is true)
- */
 export async function fetchPublicBooksFirestore(): Promise<Book[]> {
   try {
     const res = await fetch('/api/db/books?isPublic=true');
@@ -215,9 +196,6 @@ export async function fetchPublicBooksFirestore(): Promise<Book[]> {
   }
 }
 
-/**
- * Fetch user's own books (where creatorId matches current user's UID)
- */
 export async function fetchUserBooksFirestore(userId: string): Promise<Book[]> {
   try {
     const res = await fetch(`/api/db/books?creatorId=${encodeURIComponent(userId)}`);
@@ -238,9 +216,6 @@ export async function fetchUserBooksFirestore(userId: string): Promise<Book[]> {
   }
 }
 
-/**
- * Fetch a single book by ID
- */
 export async function fetchBookFirestore(bookId: string): Promise<Book | null> {
   try {
     const res = await fetch(`/api/db/books/${encodeURIComponent(bookId)}`);
@@ -256,7 +231,6 @@ export async function fetchBookFirestore(bookId: string): Promise<Book | null> {
         return JSON.parse(cached);
       } catch (_) {}
     }
-    // Try public cache fallback
     const publicCached = localStorage.getItem('readerbook_books_public_cache');
     if (publicCached) {
       try {
@@ -271,11 +245,7 @@ export async function fetchBookFirestore(bookId: string): Promise<Book | null> {
   }
 }
 
-/**
- * Save / Create a new book document in SQL
- */
 export async function createBookFirestore(book: Book): Promise<void> {
-  // Optimistically/immediately update caches to reflect creation
   try {
     localStorage.setItem(`readerbook_book_cache_${book.id}`, JSON.stringify(book));
     if (book.creatorId) {
@@ -318,11 +288,7 @@ export async function createBookFirestore(book: Book): Promise<void> {
   }
 }
 
-/**
- * Update an existing book document in SQL
- */
 export async function updateBookFirestore(bookId: string, updatedBook: Partial<Book>): Promise<void> {
-  // Optimistically/immediately update caches
   try {
     const cachedKey = `readerbook_book_cache_${bookId}`;
     const preBookStr = localStorage.getItem(cachedKey);
@@ -379,11 +345,7 @@ export async function updateBookFirestore(bookId: string, updatedBook: Partial<B
   }
 }
 
-/**
- * Delete a book document from SQL
- */
 export async function deleteBookFirestore(bookId: string): Promise<void> {
-  // Eagerly remove from cache
   try {
     localStorage.removeItem(`readerbook_book_cache_${bookId}`);
     const pKey = 'readerbook_books_public_cache';
@@ -408,12 +370,8 @@ export async function deleteBookFirestore(bookId: string): Promise<void> {
   }
 }
 
-// Firestore operations for User Interactions
 const INTERACTIONS_COLLECTION = 'interactions';
 
-/**
- * Fetch all interactions for a specific user
- */
 export async function fetchUserInteractionsFirestore(userId: string): Promise<UserInteraction[]> {
   try {
     const res = await fetch(`/api/db/interactions?userId=${encodeURIComponent(userId)}`);
@@ -433,9 +391,6 @@ export async function fetchUserInteractionsFirestore(userId: string): Promise<Us
   }
 }
 
-/**
- * Fetch all interactions for a specific book
- */
 export async function fetchBookInteractionsFirestore(bookId: string): Promise<UserInteraction[]> {
   try {
     const res = await fetch(`/api/db/interactions?bookId=${encodeURIComponent(bookId)}`);
@@ -455,9 +410,6 @@ export async function fetchBookInteractionsFirestore(bookId: string): Promise<Us
   }
 }
 
-/**
- * Add an interaction
- */
 export async function createInteractionFirestore(interaction: UserInteraction): Promise<void> {
   try {
     if (interaction.userId) {
@@ -490,9 +442,6 @@ export async function createInteractionFirestore(interaction: UserInteraction): 
   }
 }
 
-/**
- * Delete an interaction
- */
 export async function deleteInteractionFirestore(interactionId: string): Promise<void> {
   try {
     const res = await fetch(`/api/db/interactions/${encodeURIComponent(interactionId)}`, {
@@ -504,9 +453,6 @@ export async function deleteInteractionFirestore(interactionId: string): Promise
   }
 }
 
-/**
- * Update user profile display name
- */
 export async function updateUserDisplayName(displayName: string): Promise<void> {
   const user = auth.currentUser;
   if (!user) {
@@ -515,9 +461,6 @@ export async function updateUserDisplayName(displayName: string): Promise<void> 
   await updateProfile(user, { displayName });
 }
 
-/**
- * Update user profile photo URL
- */
 export async function updateUserPhotoURL(photoURL: string): Promise<void> {
   const user = auth.currentUser;
   if (!user) {
@@ -533,18 +476,13 @@ export async function updateUserPhotoURL(photoURL: string): Promise<void> {
   }
 }
 
-// Firestore operations for User Profiles
 const PROFILES_COLLECTION = 'user_profiles';
 
-/**
- * Fetch a user profile or create a default one if it doesn't exist yet
- */
 export async function fetchUserProfileFirestore(userId: string, email?: string, displayName?: string): Promise<UserProfile> {
   const cacheKey = `readerbook_user_profile_cache_${userId}`;
   try {
     const res = await fetch(`/api/db/users/${encodeURIComponent(userId)}`);
     if (res.status === 404) {
-      // Create defaults
       const defaults = getFallbackProfiles();
       const matched = defaults.find(p => p.id === userId || (email && p.email.toLowerCase() === email.toLowerCase()));
 
@@ -568,7 +506,6 @@ export async function fetchUserProfileFirestore(userId: string, email?: string, 
         themePreference: 'dark'
       };
 
-      // save to DB
       const saveRes = await fetch('/api/db/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -635,7 +572,6 @@ export async function fetchUserProfileFirestore(userId: string, email?: string, 
       } catch (_) {}
     }
 
-    // fallback
     try {
       const allCachedStr = localStorage.getItem('readerbook_all_profiles_cache');
       let list: UserProfile[] = [];
@@ -678,9 +614,6 @@ export async function fetchUserProfileFirestore(userId: string, email?: string, 
   }
 }
 
-/**
- * Utility helper to generate high quality default profiles when Firebase is offline or premium quota exceeded.
- */
 function getFallbackProfiles(): UserProfile[] {
   const currentUserId = auth.currentUser?.uid || 'guest_user';
   const currentUserEmail = auth.currentUser?.email || 'xandyomg@outlook.com.br';
@@ -817,9 +750,6 @@ function getFallbackProfiles(): UserProfile[] {
   return defaults;
 }
 
-/**
- * Fetch all user profiles (Admin restricted operation)
- */
 export async function fetchAllUserProfilesFirestore(): Promise<UserProfile[]> {
   try {
     const res = await fetch('/api/db/users');
@@ -830,7 +760,6 @@ export async function fetchAllUserProfilesFirestore(): Promise<UserProfile[]> {
       const defaults = getFallbackProfiles();
       localStorage.setItem('readerbook_all_profiles_cache', JSON.stringify(defaults));
       
-      // Auto-seed to database
       for (const p of defaults) {
         try {
           await fetch('/api/db/users', {
@@ -860,16 +789,12 @@ export async function fetchAllUserProfilesFirestore(): Promise<UserProfile[]> {
       } catch (_) {}
     }
     
-    // No cache found, let's generate & store the beautiful default list
     const defaults = getFallbackProfiles();
     localStorage.setItem('readerbook_all_profiles_cache', JSON.stringify(defaults));
     return defaults;
   }
 }
 
-/**
- * Update user profile
- */
 export async function updateUserProfileFirestore(userId: string, updatedProfile: Partial<UserProfile>): Promise<void> {
   const cacheKey = `readerbook_user_profile_cache_${userId}`;
   try {
@@ -894,12 +819,8 @@ export async function updateUserProfileFirestore(userId: string, updatedProfile:
   }
 }
 
-// Book Comments
 const COMMENTS_COLLECTION = 'comments';
 
-/**
- * Fetch all comments across the entire system for global moderation
- */
 export async function fetchAllCommentsFirestore(): Promise<BookComment[]> {
   try {
     const res = await fetch('/api/db/comments/all');
@@ -920,10 +841,6 @@ export async function fetchAllCommentsFirestore(): Promise<BookComment[]> {
   }
 }
 
-/**
- * Fetch all comments for a specific book ordered by creation time (older first)
- * and optionally filtered by chapter index
- */
 export async function fetchBookCommentsFirestore(bookId: string, chapterIndex?: number): Promise<BookComment[]> {
   try {
     let url = `/api/db/comments?bookId=${encodeURIComponent(bookId)}`;
@@ -955,9 +872,6 @@ export async function fetchBookCommentsFirestore(bookId: string, chapterIndex?: 
   }
 }
 
-/**
- * Add / Create a new comment in SQL
- */
 export async function createCommentFirestore(comment: BookComment): Promise<void> {
   try {
     const cacheKey = `readerbook_comments_book_cache_${comment.bookId}`;
@@ -980,9 +894,6 @@ export async function createCommentFirestore(comment: BookComment): Promise<void
   }
 }
 
-/**
- * Delete a comment in SQL
- */
 export async function deleteCommentFirestore(commentId: string): Promise<void> {
   try {
     const res = await fetch(`/api/db/comments/${encodeURIComponent(commentId)}`, {
@@ -994,7 +905,6 @@ export async function deleteCommentFirestore(commentId: string): Promise<void> {
   }
 }
 
-// Global notifications channel
 const NOTIFICATIONS_COLLECTION = 'notifications';
 
 export interface AppNotification {
@@ -1006,9 +916,6 @@ export interface AppNotification {
   senderId?: string;
 }
 
-/**
- * Fetch all notifications ordered by creation date descending
- */
 export async function fetchNotificationsFirestore(): Promise<AppNotification[]> {
   try {
     const res = await fetch('/api/db/notifications');
@@ -1029,9 +936,6 @@ export async function fetchNotificationsFirestore(): Promise<AppNotification[]> 
   }
 }
 
-/**
- * Add a new notification broadcast to SQL
- */
 export async function createNotificationFirestore(notif: AppNotification): Promise<void> {
   try {
     const pre = localStorage.getItem('readerbook_notifications_cache');
@@ -1052,9 +956,6 @@ export async function createNotificationFirestore(notif: AppNotification): Promi
   }
 }
 
-/**
- * Delete an existing notification from SQL by its ID
- */
 export async function deleteNotificationFirestore(id: string): Promise<void> {
   try {
     const pre = localStorage.getItem('readerbook_notifications_cache');

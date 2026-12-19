@@ -56,7 +56,6 @@ export default function AdminView({
     return sum + (b.chapters || []).reduce((cSum, c) => cSum + (c.wordCount || 0), 0);
   }, 0);
 
-  // Administration specific tab and database state
   const isAdmin = currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br';
   const [adminTab, setAdminTab] = useState<'dashboard' | 'works' | 'users' | 'notifications' | 'analytics' | 'comments' | 'platform_settings'>(() => {
     return (currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br') ? 'dashboard' : 'works';
@@ -70,17 +69,14 @@ export default function AdminView({
   const [searchBooksQuery, setSearchBooksQuery] = useState('');
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  // New administrative feeds
   const [comments, setComments] = useState<any[]>([]);
   const [loadingComments, setLoadingComments] = useState(false);
   const [filterAllBooksActive, setFilterAllBooksActive] = useState(false);
 
-  // States for transmitting updates to notifications channel
   const [notifTitle, setNotifTitle] = useState('');
   const [notifContent, setNotifContent] = useState('');
   const [isSendingNotif, setIsSendingNotif] = useState(false);
 
-  // Editing modal state for user profile customization
   const [editingProfile, setEditingProfile] = useState<UserProfile | null>(null);
   const [editPlan, setEditPlan] = useState<SubscriptionPlanType>(null);
   const [editExpiryPreset, setEditExpiryPreset] = useState<'30' | '365' | 'infinite'>('365');
@@ -88,7 +84,6 @@ export default function AdminView({
   const [addFundsAmount, setAddFundsAmount] = useState<string>('50');
   const [addBoostsAmount, setAddBoostsAmount] = useState<string>('5');
 
-  // Core announcement banner state
   const [bannerInputText, setBannerInputText] = useState(() => {
     try {
       return localStorage.getItem('readerbook_global_banner') || '';
@@ -144,7 +139,6 @@ export default function AdminView({
   const handleUpdateProfile = async (targetUserId: string, updates: Partial<UserProfile>) => {
     try {
       await updateUserProfileFirestore(targetUserId, updates);
-      // Synchronize in-memory collection state
       setProfiles(prev => prev.map(p => p.id === targetUserId ? { ...p, ...updates } : p));
       showFeedback('Perfil do leitor atualizado com sucesso no Firestore!');
     } catch (err) {
@@ -169,26 +163,23 @@ export default function AdminView({
       const updatedViews = (currentViews || 0) + 100;
       await updateBookFirestore(bookId, { viewsCount: updatedViews });
       showFeedback(`Sucesso! Adicionamos +100 visualizações de teste ao livro.`);
-      // Instantly reload visual tree in half-second
       setTimeout(() => window.location.reload(), 1000);
     } catch (err) {
       console.error(err);
     }
   };
 
-  // Dedicated action to instantly activate Admin's own account with VIP privileges
   const handleGrantSelfPremium = async () => {
     if (!currentUser) return;
     const stats: Partial<UserProfile> = {
       subscriptionPlan: 'diamond',
       customBadge: 'diamond',
-      subscriptionExpiresAt: '2099-12-31T23:59:59.000Z', // Lifetime
+      subscriptionExpiresAt: '2099-12-31T23:59:59.000Z',
       availableBoostsCount: 99,
-      walletBalance: 1000, // Seed with massive initial balance
+      walletBalance: 1000,
     };
     await handleUpdateProfile(currentUser.uid, stats);
     showFeedback('Parabéns! Sua conta administrativa xandyomg@outlook.com.br foi ativada como VIP Diamante Vitalício! ✨');
-    // Refresh
     setTimeout(() => {
       window.location.reload();
     }, 1500);
@@ -216,7 +207,7 @@ export default function AdminView({
         d.setDate(d.getDate() + 365);
         expiresAt = d.toISOString();
       } else {
-        expiresAt = '2099-12-31T23:59:59.000Z'; // Lifetime
+        expiresAt = '2099-12-31T23:59:59.000Z';
       }
     }
 
@@ -278,7 +269,6 @@ export default function AdminView({
   if (!isAdmin) {
     return (
       <div className="w-full bg-black min-h-screen text-[#E2E8F0] animate-fade-in font-sans pb-12" id="client-library-container">
-        {/* Simple clean header matching visual identity */}
         <div className="bg-[#12141C] border-b border-[#2D3139]/30 py-6 px-8 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <div className="text-left">
             <h1 className="font-serif text-2xl font-bold text-white flex items-center gap-2">
@@ -316,7 +306,6 @@ export default function AdminView({
           </div>
         </div>
 
-        {/* FEEDBACK POPUP OVERLAY */}
         {actionSuccess && (
           <div className="fixed bottom-6 right-6 z-50 bg-emerald-950/90 border border-emerald-500/30 text-emerald-400 font-bold px-5 py-3 rounded-lg text-xs flex items-center gap-2 animate-bounce shadow-xl">
             <CheckCircle className="w-4 h-4" />
@@ -324,7 +313,6 @@ export default function AdminView({
           </div>
         )}
 
-        {/* STATS BENTO AND LIST OF WORKS */}
         <div className="w-full max-w-7xl mx-auto p-6 space-y-6">
           <section className="grid grid-cols-1 sm:grid-cols-3 gap-5" id="client-stats-bento">
             <div className="bg-[#13151C] border border-[#2D3139]/60 p-5 rounded-xl flex items-center justify-between shadow-md">
@@ -360,7 +348,6 @@ export default function AdminView({
             </div>
           </section>
 
-          {/* THE COLLECTION GRID / LIST OF BOOKS */}
           <div className="border border-[#2D3139]/60 bg-[#0F1115] rounded-xl overflow-hidden p-4 sm:p-6 shadow-inner">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
               <h3 className="font-serif text-md font-bold text-white flex items-center gap-2 m-0 text-left">
@@ -393,7 +380,6 @@ export default function AdminView({
                       className="bg-[#13151C] border border-[#2D3139]/50 hover:border-[#CBB26A]/40 p-4 rounded-xl flex flex-col md:flex-row gap-5 items-center justify-between transition-all font-sans text-left"
                       id={`client-book-row-${b.id}`}
                     >
-                      {/* Left/Book Details info */}
                       <div 
                         onClick={() => onSelectBook(b.id)}
                         className="flex items-center gap-4 w-full md:w-auto cursor-pointer"
@@ -445,7 +431,6 @@ export default function AdminView({
                         </div>
                       </div>
 
-                      {/* Actions */}
                       <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end border-t border-[#2D3139]/30 pt-4 md:border-none md:pt-0 shrink-0 select-none">
                         <button
                           onClick={(e) => {
@@ -536,7 +521,6 @@ export default function AdminView({
 
   return (
     <div className="w-full bg-[#0E1015] min-h-screen text-[#E2E8F0] animate-fade-in font-sans pb-12" id="admin-dashboard-container">
-      {/* 1. TOP NAVBAR (PURPLE BLOCK AS IN CAPTURED IMAGE) */}
       <div className="bg-[#050037] text-white flex flex-col sm:flex-row items-center justify-between px-6 py-3.5 text-sm select-none border-b border-purple-900 shadow-md">
         <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
           <span className="font-bold bg-[#4b3a15] py-1.5 px-4 rounded text-xs border border-purple-800/60 font-serif tracking-wider uppercase text-white shadow-sm shrink-0">
@@ -596,7 +580,6 @@ export default function AdminView({
         </div>
       </div>
 
-      {/* 2. HEADER STRIP WITH BIG COG ICON & CREATE CONTENT SELECT */}
       <div className="bg-[#0B0D12] border-b border-[#2D3139]/30 py-5 px-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-start sm:items-center gap-3 text-left">
           <div className="bg-purple-900/10 p-2.5 rounded-lg border border-purple-900/20 text-[#A855F7] shrink-0">
@@ -611,7 +594,6 @@ export default function AdminView({
           </div>
         </div>
 
-        {/* Create Content dropdown button */}
         <div className="relative w-full sm:w-auto">
           <button 
             onClick={() => setIsCreateDropdownOpen(!isCreateDropdownOpen)}
@@ -645,15 +627,12 @@ export default function AdminView({
         </div>
       </div>
 
-      {/* 3. LIGHT GREY STRIATION PATH */}
       <div className="bg-[#E4E4E7] py-2 px-8 text-xs text-gray-700 font-sans font-semibold border-b border-gray-300 text-left shadow-sm">
         <span>Dashboard / {adminTab.charAt(0).toUpperCase() + adminTab.slice(1)}</span>
       </div>
 
-      {/* 4. MAIN DUAL COLUMN STRUCTURAL ALIGNMENT */}
       <div className="w-full max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-6 p-6">
         
-        {/* LEFT COLUMN: SIDEBAR */}
         <div className="space-y-6">
           <div className="bg-[#12141C] border border-[#2D3139]/70 rounded-lg shadow-md overflow-hidden text-left font-sans select-none">
             {isAdmin && (
@@ -727,7 +706,6 @@ export default function AdminView({
             )}
           </div>
 
-          {/* Core System stats of disk usage & bandwidth as in captured mock - Admin Only */}
           {isAdmin && (
             <div className="bg-[#12141C] border border-[#2D3139]/70 rounded-lg p-4 font-sans text-left shadow-md">
               <h4 className="text-[10px] font-bold tracking-wider uppercase mb-3 text-gray-400">Recursos do Servidor</h4>
@@ -757,7 +735,6 @@ export default function AdminView({
           )}
         </div>
 
-        {/* RIGHT COLUMN: CONTENT RENDERER */}
         <div className="md:col-span-3 space-y-6">
           {actionSuccess && (
             <div className="bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 rounded-xl p-4 flex items-center gap-2.5 text-xs animate-bounce select-none">
@@ -766,10 +743,8 @@ export default function AdminView({
             </div>
           )}
 
-          {/* NEW DASHBOARD TAB OVERVIEW */}
           {adminTab === 'dashboard' && isAdminUser && (
             <div className="space-y-6 animate-fade-in text-left">
-              {/* WEBSITE OVERVIEW BLOCK */}
               <div className="bg-[#12141C] border border-[#2D3139]/70 rounded-lg shadow-lg overflow-hidden font-sans">
                 <div className="bg-[#050037] text-white font-bold py-2.5 px-4 text-xs tracking-wider uppercase border-b border-purple-950 flex items-center justify-between">
                   <span>Website Overview</span>
@@ -811,7 +786,6 @@ export default function AdminView({
                 </div>
               </div>
 
-              {/* LATEST USERS GRAPH TABLE */}
               <div className="bg-[#12141C] border border-[#2D3139]/70 rounded-lg shadow-lg overflow-hidden">
                 <div className="bg-gray-900 border-b border-[#2D3139]/60 text-gray-200 font-bold py-2.5 px-4 text-xs tracking-wider uppercase">
                   Latest Users (Últimos Leitores)
@@ -847,7 +821,6 @@ export default function AdminView({
                 </div>
               </div>
 
-              {/* RECENT FEEDBACK CHANNELS */}
               <div className="bg-[#12141C] border border-[#2D3139]/70 rounded-lg p-5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#CBB26A] mb-3 flex items-center gap-1.5">
                   <MessageSquare className="w-4 h-4 text-[#CBB26A]" />
@@ -877,7 +850,6 @@ export default function AdminView({
           )}
 
 
-      {/* TAB 4: PLATFORM ANALYTICS */}
       {((viewMode === 'unified') || (adminTab === 'analytics')) && isAdminUser && (
         <section className="space-y-6 pt-6 mt-6 border-t border-[#2D3139]/40 scroll-mt-6" id="unified-analytics">
           <div className="bg-[#13151C] border border-[#2D3139] p-6 rounded-xl">
@@ -899,7 +871,6 @@ export default function AdminView({
         </section>
       )}
 
-      {/* TAB 5: GLOBAL COMMENT MODERATION */}
       {((viewMode === 'unified') || (adminTab === 'comments')) && isAdminUser && (
         <section className="space-y-6 pt-6 mt-6 border-t border-[#2D3139]/40 scroll-mt-6" id="unified-comments">
           <div className="bg-[#13151C] border border-[#2D3139] p-6 rounded-xl">
@@ -931,7 +902,6 @@ export default function AdminView({
         </section>
       )}
 
-      {/* TAB 6: PLATFORM SETTINGS */}
       {((viewMode === 'unified') || (adminTab === 'platform_settings')) && isAdminUser && (
         <section className="space-y-6 pt-6 mt-6 border-t border-[#2D3139]/40 scroll-mt-6" id="unified-platform_settings">
           <div className="bg-[#13151C] border border-[#2D3139] p-6 rounded-xl">
@@ -958,7 +928,6 @@ export default function AdminView({
         </section>
       )}
 
-      {/* TAB 1: USER'S LITERARY WORKS & GLOBAL MODERATION */}
       {((viewMode === 'unified') || (adminTab === 'works')) && (
         <div id="unified-works" className={`scroll-mt-6 ${viewMode === 'unified' ? "pt-6 mt-6 border-t border-[#2D3139]/40" : ""}`}>
           {viewMode === 'unified' && (
@@ -1014,7 +983,6 @@ export default function AdminView({
             </div>
           </section>
 
-          {/* GLOBAL MODERATION MODE CONTROLLER FOR SUPERADMIN */}
           {isAdminUser && (
             <div className="mb-6 p-4 bg-yellow-950/20 border border-[#CBB26A]/30 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-4" id="global-moderator-toggle-bar">
               <div className="flex items-center gap-3">
@@ -1251,7 +1219,6 @@ export default function AdminView({
         </div>
       )}
 
-      {/* TAB 2: SYSTEM ADMIN USER MANAGEMENT & PREMIUM ACTIVATIONS */}
       {((viewMode === 'unified') || (adminTab === 'users')) && isAdminUser && (
         <section className={`space-y-6 scroll-mt-6 ${viewMode === 'unified' ? "pt-6 mt-6 border-t border-[#2D3139]/40" : ""}`} id="unified-users">
           {viewMode === 'unified' && (
@@ -1260,7 +1227,6 @@ export default function AdminView({
               <h3 className="font-serif text-lg font-bold text-white m-0">CRM Premium & Membros do Clube</h3>
             </div>
           )}
-          {/* ROOT ADMIN CONTROLLER HERO */}
           <div className="p-5 rounded-2xl bg-gradient-to-r from-yellow-950/40 to-slate-900 border border-[#CBB26A]/30 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div className="max-w-2xl">
               <div className="flex items-center gap-2 mb-1.5">
@@ -1283,7 +1249,6 @@ export default function AdminView({
             </button>
           </div>
 
-          {/* SEARCH & FILTERS ROW */}
           <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
             <div className="relative w-full sm:max-w-md">
               <Search className="absolute left-3 top-3 w-4 h-4 text-gray-500" />
@@ -1311,7 +1276,6 @@ export default function AdminView({
             </div>
           )}
 
-          {/* USER PROFILES LIST CARDS */}
           {loadingProfiles ? (
             <div className="text-center py-16">
               <div className="w-7 h-7 border-2 border-[#CBB26A] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
@@ -1329,7 +1293,6 @@ export default function AdminView({
                     className="bg-[#12141C] border border-[#2D3139]/80 rounded-2xl p-4 flex flex-col justify-between hover:border-[#CBB26A]/30 transition-all shadow"
                   >
                     <div className="space-y-3">
-                      {/* User title headers */}
                       <div className="flex items-start justify-between gap-2 border-b border-[#2D3139]/30 pb-2.5">
                         <div className="min-w-0">
                           <p className="font-serif font-bold text-sm text-white truncate max-w-[200px]">
@@ -1343,7 +1306,6 @@ export default function AdminView({
                           </p>
                         </div>
 
-                        {/* Badges indicators */}
                         <div className="flex flex-col items-end gap-1">
                           {isUserAdmin && (
                             <span className="bg-red-500/10 text-red-400 text-[8px] font-bold px-1.5 py-0.5 rounded border border-red-500/20 uppercase tracking-widest leading-none">
@@ -1368,7 +1330,6 @@ export default function AdminView({
                         </div>
                       </div>
 
-                      {/* Financial status bento details inside card */}
                       <div className="grid grid-cols-3 gap-2 bg-[#0B0D12] p-2.5 rounded-xl border border-[#2D3139]/30 text-center font-mono select-none">
                         <div>
                           <span className="text-[8px] text-gray-500 block">CARTEIRA</span>
@@ -1389,7 +1350,6 @@ export default function AdminView({
                         </div>
                       </div>
 
-                      {/* Display Custom badges if active */}
                       {p.customBadge && (
                         <div className="flex items-center gap-1 px-2.5 py-1 bg-[#CBB26A]/5 rounded-lg border border-[#CBB26A]/20 text-[9px] text-[#CBB26A] font-medium leading-tight">
                           <Award className="w-3.5 h-3.5 text-[#CBB26A] shrink-0" />
@@ -1398,7 +1358,6 @@ export default function AdminView({
                       )}
                     </div>
 
-                    {/* Quick Trigger button */}
                     <div className="mt-4 pt-3.5 border-t border-[#2D3139]/40 flex gap-2">
                       <button
                         onClick={() => openEditModal(p)}
@@ -1427,7 +1386,6 @@ export default function AdminView({
         </section>
       )}
 
-      {/* TAB 3: BROADCAST NOTIFICATIONS AND ANNOUNCEMENTS UPDATES */}
       {((viewMode === 'unified') || (adminTab === 'notifications')) && isAdminUser && (
         <section className={`space-y-6 text-left animate-fade-in scroll-mt-6 ${viewMode === 'unified' ? "pt-6 mt-6 border-t border-[#2D3139]/40" : ""}`} id="unified-notifications">
           {viewMode === 'unified' && (
@@ -1447,7 +1405,6 @@ export default function AdminView({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Form Column */}
             <div className="lg:col-span-5 bg-[#0F1115] border border-[#2D3139]/80 p-5 rounded-2xl space-y-4">
               <h4 className="font-serif text-sm font-bold uppercase tracking-wider text-[#CBB26A]">Nova Atualização</h4>
               
@@ -1511,7 +1468,6 @@ export default function AdminView({
               </button>
             </div>
 
-            {/* List Column */}
             <div className="lg:col-span-7 bg-[#0F1115] border border-[#2D3139]/80 p-5 rounded-2xl flex flex-col">
               <h4 className="font-serif text-sm font-bold text-white uppercase tracking-wider text-gray-400 mb-4 flex items-center justify-between">
                 <span>Histórico de Envios</span>
@@ -1567,10 +1523,9 @@ export default function AdminView({
         </section>
       )}
 
-        </div> {/* Right column end */}
-      </div> {/* Dual column grid end */}
+        </div>{" "}
+      </div>{" "}
 
-      {/* MODAL OF USER PROFILE MODIFICATION (SETTINGS POPUP) */}
       {editingProfile && (
         <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in font-sans">
           <div className="bg-[#101217] border border-[#2D3139] rounded-2xl max-w-sm w-full p-6 text-[12px] space-y-4 shadow-2xl relative">
@@ -1587,7 +1542,6 @@ export default function AdminView({
               <p className="text-[10px] text-gray-400 truncate">{editingProfile.email || 'UID: ' + editingProfile.id}</p>
             </div>
 
-            {/* Premium Selector Tier */}
             <div className="space-y-2">
               <label className="block text-gray-300 font-bold uppercase tracking-wider text-[9px]">Ativar Plano Premium</label>
               <div className="grid grid-cols-2 gap-2">
@@ -1617,7 +1571,6 @@ export default function AdminView({
               </div>
             </div>
 
-            {/* Custom Expires Range */}
             {editPlan && (
               <div className="space-y-1.5 animate-fade-in">
                 <label className="block text-gray-300 font-bold uppercase tracking-wider text-[9px]">Expiração da Assinatura</label>
@@ -1643,7 +1596,6 @@ export default function AdminView({
               </div>
             )}
 
-            {/* Custom Badge name override */}
             <div className="space-y-1.5">
               <label className="block text-gray-300 font-bold uppercase tracking-wider text-[9px]">Conceder Crachá / Distintivo Ativo</label>
               <select
@@ -1659,7 +1611,6 @@ export default function AdminView({
               </select>
             </div>
 
-            {/* Seed Financials credits/funds and boosts */}
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="space-y-1.5">
                 <label className="block text-gray-300 font-bold uppercase tracking-wider text-[9px]">Adicionar Saldo (R$)</label>
@@ -1692,7 +1643,6 @@ export default function AdminView({
               </div>
             </div>
 
-            {/* Action footer */}
             <div className="flex gap-2.5 pt-3 border-t border-[#2D3139]/50 select-none">
               <button
                 onClick={() => setEditingProfile(null)}

@@ -21,7 +21,6 @@ export default function BookCover({ book, className = '', size = 'md' }: BookCov
   const index = book.id.charCodeAt(book.id.length - 1 || 0) % bgThemes.length;
   const themeClass = bgThemes[index];
 
-  // Dynamically resolve size and spacing properties to avoid conflicting classes (e.g. w-44 vs w-full)
   const hasWidth = className.split(' ').some(c => c.startsWith('w-') || c.startsWith('max-w-') || c.startsWith('min-w-') || c.includes(':w-'));
   const hasHeight = className.split(' ').some(c => c.startsWith('h-') || c.startsWith('max-h-') || c.startsWith('min-h-') || c.includes(':h-'));
   const hasRounded = className.split(' ').some(c => c.startsWith('rounded-') || c.includes(':rounded-'));

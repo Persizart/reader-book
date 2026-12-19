@@ -39,7 +39,6 @@ export default function SettingsView({
   const [isSaving, setIsSaving] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
-  // Check if they signed in via password
   const isEmailProvider = currentUser?.providerData?.some((p: any) => p.providerId === 'password');
 
   const handleCancelSubscription = async () => {
@@ -48,7 +47,6 @@ export default function SettingsView({
     setErrorMsg('');
     setSuccessMsg('');
     try {
-      // 1. Try to cancel subscription on Mercado Pago if subscriptionId is registered
       if (userProfile.subscriptionId) {
         try {
           const apiRes = await fetch("/api/cancel-subscription", {
@@ -65,7 +63,6 @@ export default function SettingsView({
         }
       }
 
-      // 2. Clear auto-renewal toggle in our Firestore database
       const updatedProfile: UserProfile = {
         ...userProfile,
         subscriptionCancelAtPeriodEnd: true
@@ -93,7 +90,6 @@ export default function SettingsView({
 
     setIsSaving(true);
     try {
-      // Reauthenticate first to make email change successful (firebase auth standard)
       if (isEmailProvider) {
         if (!emailPassword) {
           setErrorMsg('Insira sua senha atual para confirmar a mudança de e-mail.');
@@ -106,7 +102,6 @@ export default function SettingsView({
 
       await updateEmail(currentUser, newEmail);
       
-      // Update custom profile email too
       if (userProfile) {
         await onUpdateProfile({
           ...userProfile,
@@ -177,7 +172,6 @@ export default function SettingsView({
 
   return (
     <div className="w-full max-w-4xl mx-auto px-4 py-8 animate-fade-in text-left">
-      {/* Back to profile or home navigation */}
       <div className="flex items-center justify-between mb-8">
         <button
           onClick={() => onNavigate('home')}
@@ -208,7 +202,6 @@ export default function SettingsView({
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         
-        {/* Profile shortcut side column */}
         <div className="md:col-span-1 space-y-4">
           <div className="bg-[#0C0D12]/40 border border-[#2D3139]/30 rounded-2xl p-5 text-center font-sans">
             <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-[#181A22] border border-[#CBB26A]/40 flex items-center justify-center text-white overflow-hidden text-2xl font-serif font-black">
@@ -245,10 +238,8 @@ export default function SettingsView({
           </div>
         </div>
 
-        {/* Configurations main details column */}
         <div className="md:col-span-2 space-y-6">
           
-          {/* SECTION 1: CHANGE EMAIL */}
           <div className="bg-[#0A0B10]/50 border border-[#2D3139]/30 rounded-2xl p-6 font-sans">
             <h3 className="font-serif text-base font-bold text-white mb-4 flex items-center gap-2">
               <Mail className="w-4 h-4 text-[#CBB26A]" />
@@ -340,7 +331,6 @@ export default function SettingsView({
             )}
           </div>
 
-          {/* SECTION 2: CHANGE PASSWORD (IF APPLICABLE) */}
           {isEmailProvider ? (
             <div className="bg-[#0A0B10]/50 border border-[#2D3139]/30 rounded-2xl p-6 font-sans">
               <h3 className="font-serif text-base font-bold text-white mb-4 flex items-center gap-2">
@@ -475,7 +465,6 @@ export default function SettingsView({
             </div>
           )}
 
-          {/* SECTION 3: SUBSCRIPTION (CANCEL PLAN) */}
           <div className="bg-[#0A0B10]/50 border border-[#2D3139]/30 rounded-2xl p-6 font-sans">
             <h3 className="font-serif text-base font-bold text-white mb-4 flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-[#CBB26A]" />

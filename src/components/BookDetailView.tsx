@@ -80,7 +80,6 @@ export default function BookDetailView({
     }
   };
 
-  // Author Sales Setup states
   const [isForSale, setIsForSale] = useState(book.isForSale || false);
   const [salePrice, setSalePrice] = useState<number>(book.salePrice || 19.90);
   const [salesSaving, setSalesSaving] = useState(false);
@@ -89,7 +88,6 @@ export default function BookDetailView({
   const [buyLoading, setBuyLoading] = useState(false);
   const [buyError, setBuyError] = useState("");
 
-  // Helper to strip HTML markup for plain text downloads
   const stripHtml = (html: string) => {
     const tmp = document.createElement("DIV");
     tmp.innerHTML = html;
@@ -115,7 +113,6 @@ export default function BookDetailView({
     return () => { active = false; };
   }, [book.id]);
 
-  // Hook to automatically increment views once on display
   useEffect(() => {
     const incrementView = async () => {
       try {
@@ -183,10 +180,8 @@ export default function BookDetailView({
     }
   };
 
-  // EPUB/PDF Premium File Downloader Trigger
   const handleDownloadFile = (format: 'epub' | 'pdf') => {
     if (!userProfile?.subscriptionPlan) {
-      // Prompt modal
       if (onOpenSubscription) onOpenSubscription();
       return;
     }
@@ -317,7 +312,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
             };
 
             try {
-                // COVER PAGE
                 container.innerHTML = `
                     <div style="padding: 60px 50px; display: flex; flex-direction: column; justify-content: center; min-height: 1050px; box-sizing: border-box;">
                         <div style="border: 2px solid #CBB26A; padding: 40px; display: flex; flex-direction: column; justify-content: space-between; flex-grow: 1; height: 100%;">
@@ -354,7 +348,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
                     </div>
                 `;
 
-                // Render Cover Page
                 const coverCanvas = await html2canvas(container, {
                     useCORS: true,
                     allowTaint: true,
@@ -363,11 +356,9 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
                 });
                 appendCanvasToPdf(coverCanvas);
 
-                // CHAPTERS
                 for (let i = 0; i < chapters.length; i++) {
                     const ch = chapters[i];
                     
-                    // Convert images to base64
                     const parsedContent = await prepareHtmlContent(ch.content || '');
 
                     container.innerHTML = `
@@ -465,7 +456,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
     }
   };
 
-  // Author Configuration Updates
   const handleSaveSalesSettings = async () => {
     setSalesSaving(true);
     setSalesMessage("");
@@ -487,7 +477,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
     }
   };
 
-  // Purchase volume transaction handler
   const handlePurchaseBook = async () => {
     if (!currentUser) {
       onLoginTrigger();
@@ -529,9 +518,8 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
   const totalWords = chapters.reduce((sum, ch) => sum + (ch.wordCount || 0), 0);
   const estReadingTime = Math.ceil(totalWords / 200);
 
-  // Check paywall block
   const isPurchased = userProfile?.purchasedBookIds?.includes(book.id) || false;
-  const isGated = false; // book.isForSale && !isOwner && userRole !== 'admin' && !isPurchased;
+  const isGated = false;
 
   return (
     <div className="w-full max-w-4xl mx-auto px-4 py-8 animate-fade-in text-[#E2E8F0]" id={`book-detail-view-${book.id}`}>
@@ -545,7 +533,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
       </button>
 
       <section className="bg-[#13151C] border border-[#2D3139] rounded-2xl p-6 md:p-10 mb-8 shadow-lg relative overflow-hidden">
-        {/* Abstract design elements */}
         <div className="absolute top-0 right-0 w-64 h-64 bg-[#CBB26A]/5 rounded-full blur-[100px] pointer-events-none" />
 
         <div className="flex flex-col md:flex-row gap-8 items-start relative z-10">
@@ -637,7 +624,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
               </span>
             </div>
 
-            {/* Premium EPUB / PDF download panel */}
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 mb-5 select-none" id="premium-export-downloads">
               <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider block mr-1">Baixar Digital:</span>
               
@@ -702,7 +688,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
               )}
             </div>
 
-            {/* Interaction Action Row (Like, Favorite, Save) */}
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 mt-3.5 mb-5 select-none" id="reader-interactions-row">
               <button
                 id="btn-like-book"
@@ -776,13 +761,11 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
 
 
 
-      {/* GATEWAY PAYWALL BLOCK (REPLACES SUMMARY IF BOOK IS FOR SALE AND READER DOES NOT OWN IT) */}
       {isGated ? (
         <section className="bg-[#13151C] border border-[#2D3139] p-6 md:p-8 rounded-2xl shadow-xl mb-12 relative overflow-hidden" id="paywall-checkout-container">
           <div className="absolute top-0 right-0 w-64 h-64 bg-[#CBB26A]/5 rounded-full blur-3xl pointer-events-none"></div>
           
           <div className="grid grid-cols-1 md:grid-cols-5 gap-8 items-stretch">
-            {/* Esquerda: Detalhes, Benefícios e Garantias */}
             <div className="md:col-span-3 flex flex-col justify-between space-y-6">
               <div className="space-y-4 text-left">
                 <span className="text-[9px] uppercase font-bold tracking-[0.25em] text-[#CBB26A] bg-[#CBB26A]/10 px-2.5 py-1 rounded inline-block">
@@ -799,7 +782,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
                 </p>
               </div>
 
-              {/* Grid de benefícios */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 my-2 text-left font-sans">
                 <div className="flex items-start gap-2.5">
                   <div className="w-5 h-5 rounded-full bg-[#CBB26A]/10 flex items-center justify-center shrink-0 mt-0.5">
@@ -842,14 +824,12 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
                 </div>
               </div>
 
-              {/* Informação sobre o autor ou nota de rodapé discreta */}
               <div className="pt-4 border-t border-[#2D3139]/40 text-[10px] text-gray-500 font-sans flex items-center gap-2 text-left">
                 <Sparkles className="w-3.5 h-3.5 text-[#CBB26A]/60 shrink-0 hidden" />
                 <span>Leitura autenticada e transação integrada garantida pelo ReaderBook Club.</span>
               </div>
             </div>
 
-            {/* Direita: Checkout Resumo & Checkout Button */}
             <div className="md:col-span-2 bg-[#181A22] border border-[#2D3139]/70 rounded-xl p-5 md:p-6 flex flex-col justify-between space-y-5 text-left">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -910,7 +890,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
                     <span>CHECKOUT</span>
                   </div>
                   
-                  {/* Bandeiras de pagamento desenhadas elegantemente com classes Tailwind CSS */}
                   <div className="flex items-center justify-center gap-2 opacity-50 hover:opacity-75 transition-opacity py-0.5 select-none pointer-events-none">
                     <div className="px-1.5 py-0.5 border border-gray-700 rounded text-[7px] font-extrabold tracking-wider text-gray-400 uppercase">Pix</div>
                     <div className="px-1.5 py-0.5 border border-gray-700 rounded text-[7px] font-semibold italic text-gray-400">VISA</div>
@@ -923,7 +902,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
           </div>
         </section>
       ) : (
-        /* STANDARD SUMARIO RENDER */
         <section className="mb-12">
           <div className="flex items-center justify-between border-b border-[#2D3139] pb-4 mb-6">
             <h2 className="font-serif text-xl font-bold text-white flex items-center gap-2">
@@ -1028,7 +1006,6 @@ ${stripHtml(ch.content || 'Este capítulo não contém conteúdo.')}
         </section>
       )}
 
-      {/* Seção de Comentários e Insígnias de Conquistas */}
       <BookCommentsSection 
         book={book}
         currentUser={currentUser}
