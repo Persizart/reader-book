@@ -56,9 +56,9 @@ export default function AdminView({
     return sum + (b.chapters || []).reduce((cSum, c) => cSum + (c.wordCount || 0), 0);
   }, 0);
 
-  const isAdmin = currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br';
+  const isAdmin = currentUser?.emailVerified && currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br';
   const [adminTab, setAdminTab] = useState<'dashboard' | 'works' | 'users' | 'notifications' | 'analytics' | 'comments' | 'platform_settings'>(() => {
-    return (currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br') ? 'dashboard' : 'works';
+    return (currentUser?.emailVerified && currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br') ? 'dashboard' : 'works';
   });
   const [isCreateDropdownOpen, setIsCreateDropdownOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'unified' | 'tabs'>('tabs');
@@ -92,7 +92,7 @@ export default function AdminView({
     }
   });
 
-  const isAdminUser = currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br';
+  const isAdminUser = currentUser?.emailVerified && currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br';
 
   useEffect(() => {
     if (isAdminUser) {

@@ -40,7 +40,7 @@ import {
   deleteNotificationFirestore
 } from './utils/firebase';
 
-const STORAGE_KEY = 'readerbook_books_cloud';
+
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -614,9 +614,10 @@ export default function App() {
         merged = [...privateOnly, ...publicList];
       }
 
+      if (activeUser !== auth.currentUser) return;
       if (merged.length > 0) {
         setBooks(merged);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+
         setIsBooksLoading(false);
         return;
       }
@@ -624,32 +625,23 @@ export default function App() {
       console.warn(err);
     }
 
-    const rawData = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('readerbook_books');
-    if (rawData) {
-      try {
-        const parsed = JSON.parse(rawData);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setBooks(parsed);
-          setIsBooksLoading(false);
-          return;
-        }
-      } catch (err) {
-        console.error(err);
-      }
-    }
+    if (activeUser !== auth.currentUser) return;
     setBooks(dummyBooks);
     setIsBooksLoading(false);
   };
 
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged(async (user) => {
+      setBooks([]);
+      setUserProfile(null);
       setCurrentUser(user);
       if (user) {
         try {
           const profile = await fetchUserProfileFirestore(user.uid, user.email || undefined, user.displayName || undefined);
+          if (auth.currentUser !== user) return;
           setUserProfile(profile);
 
-          if (user.email?.toLowerCase() === 'xandyomg@outlook.com.br') {
+          if (user?.emailVerified && user.email?.toLowerCase() === 'xandyomg@outlook.com.br') {
             setUserRole('admin');
             localStorage.setItem('readerbook_user_role', 'admin');
           } else {
@@ -688,7 +680,7 @@ export default function App() {
 
   const saveBooksList = (updatedBooks: Book[]) => {
     setBooks(updatedBooks);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedBooks));
+
   };
 
   const handleNavigate = (view: string) => {
@@ -729,7 +721,7 @@ export default function App() {
   const handleUpdateBook = (updatedBook: Book) => {
     const updatedList = books.map((b) => b.id === updatedBook.id ? updatedBook : b);
     setBooks(updatedList);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedList));
+
   };
 
   const currentBook = books.find(b => b.id === selectedBookId);
@@ -778,58 +770,6 @@ export default function App() {
     });
   };
 
-  const optimizeBookForFirestore = (book: Book): Book => {
-    let serialized = JSON.stringify(book);
-    let size = new Blob([serialized]).size;
-    
-    if (size <= 980000) {
-      return book;
-    }
-    
-    const optimized = JSON.parse(serialized) as Book;
-    
-    if (optimized.chapters && optimized.chapters.length > 0) {
-      optimized.chapters = optimized.chapters.map(ch => ({
-        ...ch,
-        content: (ch.content || '')
-          .split('\n')
-          .map(line => line.trim())
-          .join('\n')
-          .replace(/\n{3,}/g, '\n\n')
-      }));
-      
-      serialized = JSON.stringify(optimized);
-      size = new Blob([serialized]).size;
-      if (size <= 980000) return optimized;
-    }
-    
-    if (optimized.chapters && optimized.chapters.length > 0) {
-      let currentChapterIndex = optimized.chapters.length - 1;
-      while (size > 980000 && currentChapterIndex >= 0) {
-        const ch = optimized.chapters[currentChapterIndex];
-        if (ch.content && ch.content.length > 300) {
-          const newLength = Math.floor(ch.content.length * 0.7);
-          ch.content = ch.content.substring(0, newLength) + '\n\n... [Conteúdo resumido para preservar espaço em nuvem]';
-          
-          serialized = JSON.stringify(optimized);
-          size = new Blob([serialized]).size;
-        } else {
-          currentChapterIndex--;
-        }
-      }
-      if (size <= 980000) return optimized;
-    }
-    
-    if (optimized.cover && optimized.cover.startsWith('data:')) {
-      optimized.cover = null;
-      serialized = JSON.stringify(optimized);
-      size = new Blob([serialized]).size;
-      if (size <= 980000) return optimized;
-    }
-    
-    return optimized;
-  };
-
   const handleSaveBook = async (
     bookData: { title: string; genre: string; description: string; cover: string | null; pdfUrl?: string; chapters?: Array<{ title: string; content: string }>; isPublic?: boolean },
     shouldPromote: boolean
@@ -856,7 +796,7 @@ export default function App() {
         updatedAt: timeNow,
       };
 
-      savedBook = optimizeBookForFirestore(savedBook);
+
 
       try {
         await updateBookFirestore(editingBook.id, savedBook);
@@ -890,7 +830,7 @@ export default function App() {
         isPublic: bookData.isPublic !== undefined ? bookData.isPublic : true,
       };
 
-      savedBook = optimizeBookForFirestore(savedBook);
+
 
       try {
         await createBookFirestore(savedBook);
@@ -932,12 +872,14 @@ export default function App() {
       `Deseja mesmo excluir o livro "${matchBook.title}" permanentemente? Esta ação removerá a obra e todos os seus capítulos de forma irreversível!`,
       async () => {
         const filtered = books.filter((b) => b.id !== id);
-        saveBooksList(filtered);
+
 
         try {
           await deleteBookFirestore(id);
+          saveBooksList(filtered);
         } catch (e) {
-          console.error(e);
+          alert("Não foi possível excluir a obra.");
+          return;
         }
 
         if (selectedBookId === id) {
@@ -994,14 +936,13 @@ export default function App() {
       return b;
     });
 
-    saveBooksList(updated);
-
-    if (targetBookObj) {
-      try {
-        await updateBookFirestore(targetBookId, targetBookObj);
-      } catch (e) {
-        console.error(e);
-      }
+    if (!targetBookObj) return;
+    try {
+      await updateBookFirestore(targetBookId, targetBookObj);
+      saveBooksList(updated);
+    } catch (error) {
+      alert('Não foi possível salvar o capítulo. ' + String(error));
+      return;
     }
 
     setIsChapterModalOpen(false);
@@ -1038,38 +979,28 @@ export default function App() {
           }
           return b;
         });
-        saveBooksList(updated);
-
-        if (targetBookObj) {
-          try {
-            await updateBookFirestore(bookId, targetBookObj);
-          } catch (e) {
-            console.error(e);
-          }
-        }
+        if (!targetBookObj) return;
+    try {
+      await updateBookFirestore(bookId, targetBookObj);
+      saveBooksList(updated);
+    } catch (error) {
+      alert('Não foi possível salvar o capítulo. ' + String(error));
+      return;
+    }
       }
     );
   };
 
   const handleTogglePublish = async (bookId: string, isPublic: boolean) => {
-    const updated = books.map((b) => {
-      if (b.id === bookId) {
-        const updatedBook = {
-          ...b,
-          isPublic,
-          updatedAt: new Date().toISOString(),
-        };
-
-        try {
-          updateBookFirestore(bookId, updatedBook);
-        } catch (e) {
-          console.error(e);
-        }
-        return updatedBook;
-      }
-      return b;
-    });
-    saveBooksList(updated);
+    const original = books.find(b => b.id === bookId);
+    if (!original) return;
+    const next = {...original, isPublic, updatedAt: new Date().toISOString()};
+    try {
+      await updateBookFirestore(bookId, next);
+      setBooks(prev => prev.map(b => b.id === bookId ? next : b));
+    } catch {
+      alert('Não foi possível alterar a visibilidade da obra.');
+    }
   };
 
   const handlePromoteBook = async (bookId: string, durationWeeks: number) => {
@@ -1249,7 +1180,7 @@ export default function App() {
                     featuredUntil: typeof b.featuredUntil === 'string' ? b.featuredUntil : ''
                   };
 
-                  return optimizeBookForFirestore(rawBook);
+                  return rawBook;
                 })
               );
 
@@ -1268,7 +1199,9 @@ export default function App() {
                 const failures = results.filter((r) => r.status === 'rejected');
                 if (failures.length > 0) {
                   const errorMsgs = failures.map((f: any) => f.reason?.message || String(f.reason)).join('\n');
-                  alert(`Aviso: Algumas obras foram importadas localmente, mas não puderam ser sincronizadas na nuvem devido a limites de tamanho ou erro de rede:\n\n${errorMsgs}`);
+                  alert(`Algumas obras não foram importadas:\n\n${errorMsgs}`);
+                  await loadBooks(currentUser);
+                  return;
                 }
               }
 

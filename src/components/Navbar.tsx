@@ -184,7 +184,7 @@ export default function Navbar({
           >
             <PenTool className="w-4 h-4 shrink-0 text-[#CBB26A]/80 hidden" />
             <span className="hidden sm:inline">
-              {currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br' ? 'Painel Admin' : 'Escrever'}
+              {currentUser?.emailVerified && currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br' ? 'Painel Admin' : 'Escrever'}
             </span>
             <ChevronDown className="w-3.5 h-3.5 text-gray-500 shrink-0" />
           </button>
@@ -365,7 +365,7 @@ export default function Navbar({
                     Configurações
                   </button>
 
-                  {currentUser.email?.toLowerCase() === 'xandyomg@outlook.com.br' && (
+                  {currentUser?.emailVerified && currentUser.email?.toLowerCase() === 'xandyomg@outlook.com.br' && (
                     <button
                       onClick={() => {
                         onNavigate('admin');

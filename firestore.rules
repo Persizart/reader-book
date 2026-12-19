@@ -1,161 +1,32 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    match /{document=**} {
-      allow read, write: if false;
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
     }
-
-    function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    function readable(b) {
+      return b.isPublic == true || owner(b.creatorId);
     }
-
-    function isSignedIn() {
-      return request.auth != null;
+    match /books/{id} {
+      function valid(b) {
+        return owner(b.creatorId) && b.isPublic is bool && b.parts is int && b.parts >= 1 && b.parts <= 12 && b.version is string;
+      }
+      allow get: if request.auth != null && resource == null;
+      allow read: if readable(resource.data);
+      allow create: if valid(request.resource.data);
+      allow update: if owner(resource.data.creatorId) && valid(request.resource.data);
+      allow delete: if owner(resource.data.creatorId);
+      match /parts/{part} {
+        allow get: if readable(get(/databases/$(database)/documents/books/$(id)).data)
+          && resource.data.version == get(/databases/$(database)/documents/books/$(id)).data.version;
+        allow create, update: if owner(getAfter(/databases/$(database)/documents/books/$(id)).data.creatorId)
+          && request.resource.data.payload is bytes && request.resource.data.payload.size() <= 700000;
+        allow delete: if owner(get(/databases/$(database)/documents/books/$(id)).data.creatorId);
+      }
     }
-
-    function isVerified() {
-      return isSignedIn() && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'anonymous');
-    }
-
-    function isValidBook(data) {
-      return data.keys().hasAll(['title', 'genre', 'description', 'createdAt', 'updatedAt']) &&
-             data.title is string && data.title.size() <= 200 &&
-             data.genre is string && data.genre.size() <= 100 &&
-             data.description is string && data.description.size() <= 50000 &&
-             (!data.keys().hasAny(['cover']) || data.cover == null || (data.cover is string && data.cover.size() <= 2000000)) &&
-             (!data.keys().hasAny(['chapters']) || (data.chapters is list && data.chapters.size() <= 200)) &&
-             (!data.keys().hasAny(['id']) || (data.id is string && data.id.size() <= 128)) &&
-             (!data.keys().hasAny(['creatorId']) || (data.creatorId is string && data.creatorId.size() <= 128)) &&
-             (!data.keys().hasAny(['creatorName']) || (data.creatorName is string && data.creatorName.size() <= 200)) &&
-             (!data.keys().hasAny(['isPublic']) || data.isPublic is bool) &&
-             (!data.keys().hasAny(['isFeatured']) || data.isFeatured is bool) &&
-             (!data.keys().hasAny(['featuredUntil']) || (data.featuredUntil is string && data.featuredUntil.size() <= 128));
-    }
-
-    function isValidInteraction(data) {
-      return data.keys().hasAll(['id', 'userId', 'bookId', 'type', 'createdAt']) &&
-             data.keys().size() == 5 &&
-             data.id is string && data.id.size() <= 200 &&
-             data.userId is string && data.userId.size() <= 128 &&
-             data.bookId is string && data.bookId.size() <= 128 &&
-             data.type is string && (data.type == 'save' || data.type == 'favorite' || data.type == 'like') &&
-             data.createdAt is string && data.createdAt.size() <= 128;
-    }
-
-    function isValidComment(data) {
-      return data.keys().hasAll(['id', 'bookId', 'userId', 'userName', 'content', 'createdAt']) &&
-             data.id is string && data.id.size() <= 128 &&
-             data.bookId is string && data.bookId.size() <= 128 &&
-             data.userId is string && data.userId.size() <= 128 &&
-             data.userName is string && data.userName.size() <= 256 &&
-             data.content is string && data.content.size() <= 2000 &&
-             data.createdAt is string && data.createdAt.size() <= 128 &&
-             (!data.keys().hasAny(['userTitle']) || data.userTitle == null || (data.userTitle is string && data.userTitle.size() <= 128)) &&
-             (!data.keys().hasAny(['userPlan']) || data.userPlan == null || (data.userPlan is string && data.userPlan.size() <= 128));
-    }
-
-    function isValidNotification(data) {
-      return data.keys().hasAll(['id', 'title', 'content', 'createdAt']) &&
-             data.id is string && data.id.size() <= 128 &&
-             data.title is string && data.title.size() <= 200 &&
-             data.content is string && data.content.size() <= 10000 &&
-             data.createdAt is string && data.createdAt.size() <= 128 &&
-             (!('senderName' in data) || data.senderName is string) &&
-             (!('senderId' in data) || data.senderId is string);
-    }
-
-    function isAdminEmail() {
-      return isSignedIn() && 
-             request.auth.token.email != null && 
-             (request.auth.token.email == 'xandyomg@outlook.com.br' || 
-              request.auth.token.email == 'Xandyomg@outlook.com.br' ||
-              request.auth.token.email.matches('(?i)^xandyomg@outlook\\.com\\.br$'));
-    }
-
-    function isValidUserProfile(data) {
-      return data.keys().hasAll(['id', 'walletBalance']) &&
-             data.id is string && data.id.size() <= 128 &&
-             (!data.keys().hasAny(['email']) || data.email == null || (data.email is string && data.email.size() <= 256)) &&
-             (!data.keys().hasAny(['displayName']) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 256)) &&
-             (!data.keys().hasAny(['subscriptionPlan']) || data.subscriptionPlan == null || data.subscriptionPlan == 'silver' || data.subscriptionPlan == 'bronze' || data.subscriptionPlan == 'diamond' || data.subscriptionPlan == 'ruby') &&
-             (!data.keys().hasAny(['customBadge']) || data.customBadge == null || data.customBadge == 'silver' || data.customBadge == 'bronze' || data.customBadge == 'diamond' || data.customBadge == 'ruby') &&
-             (!data.keys().hasAny(['subscriptionExpiresAt']) || data.subscriptionExpiresAt == null || (data.subscriptionExpiresAt is string && data.subscriptionExpiresAt.size() <= 128)) &&
-             (!data.keys().hasAny(['availableBoostsCount']) || data.availableBoostsCount is int || data.availableBoostsCount is float) &&
-             (!data.keys().hasAny(['purchasedBookIds']) || data.purchasedBookIds is list) &&
-             (!data.keys().hasAny(['earnings']) || data.earnings is int || data.earnings is float) &&
-             (!data.keys().hasAny(['themePreference']) || (data.themePreference is string && data.themePreference.size() <= 128)) &&
-             (!data.keys().hasAny(['completedBookIds']) || data.completedBookIds is list) &&
-             (!data.keys().hasAny(['customTitle']) || data.customTitle == null || (data.customTitle is string && data.customTitle.size() <= 128)) &&
-             (data.walletBalance is int || data.walletBalance is float);
-    }
-
-    match /user_profiles/{userId} {
-      allow get: if isSignedIn() && (userId == request.auth.uid || isAdminEmail());
-      allow list: if isAdminEmail();
-      allow create, update: if isSignedIn() && (
-        (userId == request.auth.uid && isValidUserProfile(request.resource.data)) || 
-        (isAdminEmail() && isValidUserProfile(request.resource.data))
-      );
-    }
-
-    match /books/{bookId} {
-      allow read: if resource.data.isPublic == true || (isSignedIn() && resource.data.creatorId == request.auth.uid);
-      
-      allow create: if isSignedIn() && 
-                    isValidId(bookId) && 
-                    isValidBook(request.resource.data) && 
-                    (!request.resource.data.keys().hasAny(['creatorId']) || request.resource.data.creatorId == request.auth.uid) &&
-                    request.resource.data.createdAt is string && 
-                    request.resource.data.updatedAt is string;
-                    
-      allow update: if isSignedIn() && 
-                    isValidId(bookId) && 
-                    isValidBook(request.resource.data) && 
-                    (resource.data.creatorId == request.auth.uid || !resource.data.keys().hasAny(['creatorId']) || resource.data.creatorId == '') &&
-                    request.resource.data.creatorId == request.auth.uid &&
-                    request.resource.data.createdAt is string && 
-                    request.resource.data.updatedAt is string && 
-                    (!request.resource.data.keys().hasAny(['id']) || request.resource.data.id == resource.data.id);
-                    
-      allow delete: if isSignedIn() && isValidId(bookId) && resource.data.creatorId == request.auth.uid;
-    }
-
-    match /interactions/{interactionId} {
-      allow read: if isSignedIn();
-      
-      allow create: if isSignedIn() &&
-                    isValidId(interactionId) &&
-                    isValidInteraction(request.resource.data) &&
-                    request.resource.data.userId == request.auth.uid;
-                    
-      allow delete: if isSignedIn() &&
-                    isValidId(interactionId) &&
-                    resource.data.userId == request.auth.uid;
-    }
-
-    match /comments/{commentId} {
-      allow read: if isSignedIn();
-      
-      allow create: if isSignedIn() &&
-                    isValidId(commentId) &&
-                    isValidComment(request.resource.data) &&
-                    request.resource.data.userId == request.auth.uid;
-                    
-      allow delete: if isSignedIn() &&
-                    isValidId(commentId) &&
-                    (resource.data.userId == request.auth.uid || 
-                     isAdminEmail() ||
-                     get(/databases/$(database)/documents/books/$(resource.data.bookId)).data.creatorId == request.auth.uid);
-    }
-
-    match /notifications/{notificationId} {
-      allow read: if true;
-      allow create, update: if isAdminEmail() &&
-                            isValidId(notificationId) &&
-                            isValidNotification(request.resource.data);
-      allow delete: if isAdminEmail() &&
-                    isValidId(notificationId);
+    match /user_profiles/{uid} {
+      allow get: if owner(uid);
+      allow create, update: if owner(uid) && request.resource.data.keys().hasOnly(['displayName','photoURL','themePreference','completedBookIds','dismissedNotificationIds','bio','favoriteGenre']);
     }
   }
 }

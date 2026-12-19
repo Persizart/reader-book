@@ -1,8 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { 
   getAuth, 
-  signInWithPopup, 
-  GoogleAuthProvider, 
   signOut, 
   User,
   createUserWithEmailAndPassword,
@@ -10,7 +8,7 @@ import {
   updateProfile
 } from 'firebase/auth';
 import { 
-  getFirestore, 
+  getFirestore, Bytes, runTransaction, type DocumentSnapshot,
   collection, 
   getDocs, 
   doc, 
@@ -29,7 +27,7 @@ import { Book, UserInteraction, UserProfile, BookComment } from '../types';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = getFirestore(app);
 export const auth = getAuth();
 export const storage = getStorage(app);
 
@@ -40,28 +38,6 @@ export function checkIfQuotaExceeded(error: unknown): void {
     window.dispatchEvent(new Event('readerbook_firestore_quota_update'));
   }
 }
-
-async function testConnection() {
-  try {
-    const booksQuery = query(collection(db, 'books'), limit(1));
-    await getDocs(booksQuery);
-    
-    localStorage.setItem('readerbook_firestore_quota_exceeded', 'false');
-    window.dispatchEvent(new Event('readerbook_firestore_quota_update'));
-  } catch (error) {
-    checkIfQuotaExceeded(error);
-    const errMsg = error instanceof Error ? error.message : String(error);
-    const isQuotaError = errMsg.toLowerCase().includes('quota') || errMsg.toLowerCase().includes('exceeded');
-    if (!isQuotaError) {
-      localStorage.setItem('readerbook_firestore_quota_exceeded', 'false');
-      window.dispatchEvent(new Event('readerbook_firestore_quota_update'));
-    }
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error("Please check your Firebase configuration or network status.");
-    }
-  }
-}
-testConnection();
 
 export enum OperationType {
   CREATE = 'create',
@@ -111,23 +87,12 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error(JSON.stringify(errInfo));
 }
 
-export async function logInWithGoogle(): Promise<User> {
-  const provider = new GoogleAuthProvider();
-  try {
-    const result = await signInWithPopup(auth, provider);
-    return result.user;
-  } catch (error) {
-    console.error("Error signing in with Google:", error);
-    throw error;
-  }
-}
-
 export async function signUpWithEmail(email: string, password: string, displayName: string): Promise<User | null> {
   try {
     const result = await createUserWithEmailAndPassword(auth, email, password);
     if (result.user) {
       await updateProfile(result.user, { displayName });
-      await fetchUserProfileFirestore(result.user.uid, email, displayName);
+      await updateUserProfileFirestore(result.user.uid, {displayName});
     }
     return result.user;
   } catch (error) {
@@ -154,220 +119,76 @@ export async function logOutUser(): Promise<void> {
   }
 }
 
-const BOOKS_COLLECTION = 'books';
+const bookRef = (id: string) => doc(db, 'books', id);
+const partRef = (id: string, i: number) => doc(bookRef(id), 'parts', String(i));
 
-export async function fetchBooksFirestore(): Promise<Book[]> {
-  try {
-    const res = await fetch('/api/db/books');
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
-    const books = await res.json() as Book[];
-    localStorage.setItem('readerbook_books_all_cache', JSON.stringify(books));
-    return books;
-  } catch (error) {
-    checkIfQuotaExceeded(error);
-    console.warn("fetchBooksFirestore fallback to local cache. Error:", error);
-    const cached = localStorage.getItem('readerbook_books_all_cache');
-    if (cached) {
-      try {
-        return JSON.parse(cached);
-      } catch (_) {}
-    }
+async function readBook(snapshot: DocumentSnapshot): Promise<Book> {
+  const meta = snapshot.data()!;
+  const pieces = await Promise.all(Array.from({ length: meta.parts }, (_, i) => getDocFromServer(partRef(snapshot.id, i))));
+  const decoder = new TextDecoder();
+  const text = pieces.map(p => {
+    const data = p.data();
+    if (!data || data.version !== meta.version) throw new Error('Recarregue a obra para obter a versão mais recente.');
+    return decoder.decode(data.payload.toUint8Array(), { stream: true });
+  }).join('') + decoder.decode();
+  return { ...JSON.parse(text), id: snapshot.id, creatorId: meta.creatorId, isPublic: meta.isPublic };
+}
+
+async function listBooks(field: string, value: string | boolean): Promise<Book[]> {
+  const rows = await getDocs(query(collection(db, 'books'), where(field, '==', value)));
+  const results = await Promise.allSettled(rows.docs.map(readBook));
+  return results.flatMap(r => {
+    if (r.status === 'fulfilled') return [r.value];
+    console.error(r.reason);
     return [];
-  }
+  });
 }
 
-export async function fetchPublicBooksFirestore(): Promise<Book[]> {
-  try {
-    const res = await fetch('/api/db/books?isPublic=true');
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
-    const books = await res.json() as Book[];
-    localStorage.setItem('readerbook_books_public_cache', JSON.stringify(books));
-    return books;
-  } catch (error) {
-    checkIfQuotaExceeded(error);
-    console.warn("fetchPublicBooksFirestore fallback to local cache. Error:", error);
-    const cached = localStorage.getItem('readerbook_books_public_cache');
-    if (cached) {
-      try {
-        return JSON.parse(cached);
-      } catch (_) {}
-    }
-    return [];
-  }
+export const fetchPublicBooksFirestore = () => listBooks('isPublic', true);
+export const fetchUserBooksFirestore = (uid: string) => listBooks('creatorId', uid);
+export const fetchBooksFirestore = fetchPublicBooksFirestore;
+
+export async function fetchBookFirestore(id: string): Promise<Book | null> {
+  const snap = await getDocFromServer(bookRef(id));
+  return snap.exists() ? readBook(snap) : null;
 }
 
-export async function fetchUserBooksFirestore(userId: string): Promise<Book[]> {
-  try {
-    const res = await fetch(`/api/db/books?creatorId=${encodeURIComponent(userId)}`);
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
-    const books = await res.json() as Book[];
-    localStorage.setItem(`readerbook_books_user_cache_${userId}`, JSON.stringify(books));
-    return books;
-  } catch (error) {
-    checkIfQuotaExceeded(error);
-    console.warn(`fetchUserBooksFirestore for ${userId} fallback to local cache. Error:`, error);
-    const cached = localStorage.getItem(`readerbook_books_user_cache_${userId}`);
-    if (cached) {
-      try {
-        return JSON.parse(cached);
-      } catch (_) {}
+async function writeBook(book: Book, create: boolean) {
+  const uid = auth.currentUser?.uid;
+  if (!uid || uid !== book.creatorId) throw new Error('Somente o autor pode salvar esta obra.');
+  const bytes = new TextEncoder().encode(JSON.stringify(book));
+  const parts = Math.ceil(bytes.length / 700000);
+  if (parts > 12) throw new Error('A obra ultrapassa 8,4 MB com a capa e os anexos. Reduza os arquivos e tente novamente. Nenhum texto foi cortado.');
+  const version = crypto.randomUUID();
+  await runTransaction(db, async tx => {
+    const ref = bookRef(book.id);
+    const old = await tx.get(ref);
+    if (old.exists() === create) throw new Error('A obra mudou. Atualize a página antes de salvar.');
+    const oldParts = old.data()?.parts || 0;
+    tx.set(ref, {creatorId: uid, isPublic: book.isPublic === true, version, parts});
+    for (let i = 0; i < parts; i++) {
+      tx.set(partRef(book.id, i), {version, payload: Bytes.fromUint8Array(bytes.slice(i * 700000, (i + 1) * 700000))});
     }
-    return [];
-  }
+    for (let i = parts; i < oldParts; i++) tx.delete(partRef(book.id, i));
+  });
 }
 
-export async function fetchBookFirestore(bookId: string): Promise<Book | null> {
-  try {
-    const res = await fetch(`/api/db/books/${encodeURIComponent(bookId)}`);
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
-    const book = await res.json() as Book;
-    localStorage.setItem(`readerbook_book_cache_${bookId}`, JSON.stringify(book));
-    return book;
-  } catch (error) {
-    console.warn(`fetchBookFirestore for ${bookId} fallback to local cache. Error:`, error);
-    const cached = localStorage.getItem(`readerbook_book_cache_${bookId}`);
-    if (cached) {
-      try {
-        return JSON.parse(cached);
-      } catch (_) {}
-    }
-    const publicCached = localStorage.getItem('readerbook_books_public_cache');
-    if (publicCached) {
-      try {
-        const booksList = JSON.parse(publicCached);
-        if (Array.isArray(booksList)) {
-          const matched = booksList.find((b: any) => b.id === bookId);
-          if (matched) return matched;
-        }
-      } catch (_) {}
-    }
-    return null;
-  }
+export const createBookFirestore = (book: Book) => writeBook(book, true);
+
+export async function updateBookFirestore(id: string, patch: Partial<Book>) {
+  const original = patch.id === id && patch.chapters && patch.creatorId ? patch as Book : await fetchBookFirestore(id);
+  if (!original) throw new Error('Obra indisponível.');
+  await writeBook({...original, ...patch, id}, false);
 }
 
-export async function createBookFirestore(book: Book): Promise<void> {
-  try {
-    localStorage.setItem(`readerbook_book_cache_${book.id}`, JSON.stringify(book));
-    if (book.creatorId) {
-      const uKey = `readerbook_books_user_cache_${book.creatorId}`;
-      const pre = localStorage.getItem(uKey);
-      let list = pre ? JSON.parse(pre) : [];
-      if (!Array.isArray(list)) list = [];
-      const filtered = list.filter((b: any) => b.id !== book.id);
-      localStorage.setItem(uKey, JSON.stringify([book, ...filtered]));
-    }
-    if (book.isPublic) {
-      const pKey = 'readerbook_books_public_cache';
-      const pre = localStorage.getItem(pKey);
-      let list = pre ? JSON.parse(pre) : [];
-      if (!Array.isArray(list)) list = [];
-      const filtered = list.filter((b: any) => b.id !== book.id);
-      localStorage.setItem(pKey, JSON.stringify([book, ...filtered]));
-    }
-  } catch (_) {}
-
-  try {
-    const res = await fetch('/api/db/books', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ book }),
-    });
-    if (!res.ok) {
-      let errDetail = `Server returned ${res.status}`;
-      try {
-        const errJson = await res.json();
-        if (errJson && errJson.error) {
-          errDetail = errJson.error;
-        }
-      } catch (_) {}
-      throw new Error(errDetail);
-    }
-  } catch (error: any) {
-    console.error("Error creating book. Saved to local cache. Reason:", error);
-    throw error;
-  }
-}
-
-export async function updateBookFirestore(bookId: string, updatedBook: Partial<Book>): Promise<void> {
-  try {
-    const cachedKey = `readerbook_book_cache_${bookId}`;
-    const preBookStr = localStorage.getItem(cachedKey);
-    if (preBookStr) {
-      const preBook = JSON.parse(preBookStr);
-      const merged = { ...preBook, ...updatedBook };
-      localStorage.setItem(cachedKey, JSON.stringify(merged));
-      
-      if (merged.creatorId) {
-        const uKey = `readerbook_books_user_cache_${merged.creatorId}`;
-        const uPre = localStorage.getItem(uKey);
-        if (uPre) {
-          const list = JSON.parse(uPre);
-          if (Array.isArray(list)) {
-            const idx = list.findIndex((b: any) => b.id === bookId);
-            if (idx !== -1) {
-              list[idx] = merged;
-              localStorage.setItem(uKey, JSON.stringify(list));
-            }
-          }
-        }
-      }
-      
-      const pKey = 'readerbook_books_public_cache';
-      const pPre = localStorage.getItem(pKey);
-      if (pPre) {
-        const list = JSON.parse(pPre);
-        if (Array.isArray(list)) {
-          const idx = list.findIndex((b: any) => b.id === bookId);
-          if (idx !== -1) {
-            if (merged.isPublic === false) {
-              list.splice(idx, 1);
-            } else {
-              list[idx] = merged;
-            }
-            localStorage.setItem(pKey, JSON.stringify(list));
-          } else if (merged.isPublic) {
-            localStorage.setItem(pKey, JSON.stringify([merged, ...list]));
-          }
-        }
-      }
-    }
-  } catch (_) {}
-
-  try {
-    const res = await fetch(`/api/db/books/${encodeURIComponent(bookId)}/update`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ updatedBook }),
-    });
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
-  } catch (error) {
-    console.error("Error updating book in remote SQL. Using local fallback. Reason:", error);
-  }
-}
-
-export async function deleteBookFirestore(bookId: string): Promise<void> {
-  try {
-    localStorage.removeItem(`readerbook_book_cache_${bookId}`);
-    const pKey = 'readerbook_books_public_cache';
-    const pPre = localStorage.getItem(pKey);
-    if (pPre) {
-      try {
-        const list = JSON.parse(pPre);
-        if (Array.isArray(list)) {
-          localStorage.setItem(pKey, JSON.stringify(list.filter((b: any) => b.id !== bookId)));
-        }
-      } catch (_) {}
-    }
-  } catch (_) {}
-
-  try {
-    const res = await fetch(`/api/db/books/${encodeURIComponent(bookId)}`, {
-      method: 'DELETE',
-    });
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
-  } catch (error) {
-    console.error("Error deleting book in SQL. Cleaned local state. Reason:", error);
-  }
+export async function deleteBookFirestore(id: string) {
+  await runTransaction(db, async tx => {
+    const ref = bookRef(id);
+    const old = await tx.get(ref);
+    if (!old.exists()) return;
+    for (let i = 0; i < old.data().parts; i++) tx.delete(partRef(id, i));
+    tx.delete(ref);
+  });
 }
 
 const INTERACTIONS_COLLECTION = 'interactions';
@@ -476,347 +297,28 @@ export async function updateUserPhotoURL(photoURL: string): Promise<void> {
   }
 }
 
-const PROFILES_COLLECTION = 'user_profiles';
+const profileRef = (uid: string) => doc(db, 'user_profiles', uid);
 
 export async function fetchUserProfileFirestore(userId: string, email?: string, displayName?: string): Promise<UserProfile> {
-  const cacheKey = `readerbook_user_profile_cache_${userId}`;
-  try {
-    const res = await fetch(`/api/db/users/${encodeURIComponent(userId)}`);
-    if (res.status === 404) {
-      const defaults = getFallbackProfiles();
-      const matched = defaults.find(p => p.id === userId || (email && p.email.toLowerCase() === email.toLowerCase()));
-
-      const defaultProfile: UserProfile = matched ? {
-        ...matched,
-        id: userId,
-        email: email || matched.email,
-        displayName: displayName || matched.displayName || auth.currentUser?.displayName || 'Leitor'
-      } : {
-        id: userId,
-        email: email || '',
-        displayName: displayName || auth.currentUser?.displayName || 'Leitor',
-        photoURL: auth.currentUser?.photoURL || '',
-        subscriptionPlan: null,
-        subscriptionExpiresAt: null,
-        availableBoostsCount: 0,
-        customBadge: null,
-        purchasedBookIds: [],
-        earnings: 0,
-        walletBalance: 200,
-        themePreference: 'dark'
-      };
-
-      const saveRes = await fetch('/api/db/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile: defaultProfile }),
-      });
-      if (!saveRes.ok) throw new Error(`Save Defaults failed: ${saveRes.status}`);
-      const savedProfile = await saveRes.json() as UserProfile;
-      localStorage.setItem(cacheKey, JSON.stringify(savedProfile));
-      return savedProfile;
-    }
-
-    if (!res.ok) throw new Error(`Server status ${res.status}`);
-    const profileData = await res.json() as UserProfile;
-
-    let needsDbUpdate = false;
-    let updatedProfile = { ...profileData };
-
-    if (profileData.subscriptionPlan && profileData.subscriptionExpiresAt) {
-      const expiresTime = new Date(profileData.subscriptionExpiresAt).getTime();
-      if (expiresTime < Date.now()) {
-        updatedProfile.subscriptionPlan = null;
-        updatedProfile.customBadge = null;
-        needsDbUpdate = true;
-        console.log(`[Subscription Manager] Premium subscription expired for user ${userId}. Automatically resetting database fields.`);
-      }
-    }
-
-    const needsUpdateEmail = email && profileData.email !== email;
-    const needsUpdateName = displayName && profileData.displayName !== displayName;
-    
-    if (needsUpdateEmail) {
-      updatedProfile.email = email;
-      needsDbUpdate = true;
-    }
-    if (needsUpdateName) {
-      updatedProfile.displayName = displayName;
-      needsDbUpdate = true;
-    }
-    
-    if (needsDbUpdate) {
-      const saveUpdate = await fetch(`/api/db/users/${encodeURIComponent(userId)}/update`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ updatedProfile }),
-      });
-      if (saveUpdate.ok) {
-        const resultProfile = await saveUpdate.json() as UserProfile;
-        localStorage.setItem(cacheKey, JSON.stringify(resultProfile));
-        return resultProfile;
-      }
-    }
-
-    localStorage.setItem(cacheKey, JSON.stringify(profileData));
-    return profileData;
-  } catch (error) {
-    console.error("Error in fetchUserProfileFirestore, loading from local profile cache. Error:", error);
-    const cached = localStorage.getItem(cacheKey);
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        if (parsed && typeof parsed === 'object') {
-          return parsed as UserProfile;
-        }
-      } catch (_) {}
-    }
-
-    try {
-      const allCachedStr = localStorage.getItem('readerbook_all_profiles_cache');
-      let list: UserProfile[] = [];
-      if (allCachedStr) {
-        list = JSON.parse(allCachedStr);
-      } else {
-        list = getFallbackProfiles();
-        localStorage.setItem('readerbook_all_profiles_cache', JSON.stringify(list));
-      }
-
-      const queryEmail = (email || '').toLowerCase();
-      const found = list.find((p) => p.id === userId || (p.email && p.email.toLowerCase() === queryEmail));
-      if (found) {
-        const mergedFound = {
-          ...found,
-          id: userId,
-          email: email || found.email,
-          displayName: displayName || found.displayName
-        };
-        localStorage.setItem(cacheKey, JSON.stringify(mergedFound));
-        return mergedFound;
-      }
-    } catch (_) {}
-
-    const freshProfile: UserProfile = {
-      id: userId,
-      email: email || '',
-      displayName: displayName || '',
-      subscriptionPlan: null,
-      subscriptionExpiresAt: null,
-      availableBoostsCount: 0,
-      customBadge: null,
-      purchasedBookIds: [],
-      earnings: 0,
-      walletBalance: 200,
-      themePreference: 'dark'
-    };
-    localStorage.setItem(cacheKey, JSON.stringify(freshProfile));
-    return freshProfile;
-  }
-}
-
-function getFallbackProfiles(): UserProfile[] {
-  const currentUserId = auth.currentUser?.uid || 'guest_user';
-  const currentUserEmail = auth.currentUser?.email || 'xandyomg@outlook.com.br';
-  const currentDisplayName = auth.currentUser?.displayName || 'Xandyomg';
-
-  const defaults: UserProfile[] = [
-    {
-      id: 'pPI7fUL1gPUMCUvqlsC9Gwp',
-      email: 'xandyomg@outlook.com.br',
-      displayName: 'Xandyomg',
-      photoURL: '',
-      subscriptionPlan: 'ruby',
-      subscriptionExpiresAt: '2099-12-31T23:59:59.000Z',
-      availableBoostsCount: 99,
-      customBadge: 'ruby',
-      purchasedBookIds: [],
-      earnings: 1540,
-      walletBalance: 1000,
-      themePreference: 'dark'
-    },
-    {
-      id: 'n3r2hbrUJqdSzFG3cprJwoeZ',
-      email: 'alexpersi2001@gmail.com',
-      displayName: 'Alex Persi (Gmail)',
-      photoURL: '',
-      subscriptionPlan: 'silver',
-      subscriptionExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      availableBoostsCount: 2,
-      customBadge: 'bronze',
-      purchasedBookIds: ['demo1'],
-      earnings: 0,
-      walletBalance: 120,
-      themePreference: 'dark'
-    },
-    {
-      id: 'hqmcnHP8FMPSNpTthMolph',
-      email: 'mayanantos522@gmail.com',
-      displayName: 'Mayana Santos',
-      photoURL: '',
-      subscriptionPlan: 'diamond',
-      subscriptionExpiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString(),
-      availableBoostsCount: 15,
-      customBadge: 'diamond',
-      purchasedBookIds: [],
-      earnings: 480,
-      walletBalance: 320,
-      themePreference: 'dark'
-    },
-    {
-      id: 'SPFflwFoAbXzwsqpFRGOF2jo',
-      email: 'alexpersi2001@outlook.com',
-      displayName: 'Alex Persi (Outlook)',
-      photoURL: '',
-      subscriptionPlan: null,
-      subscriptionExpiresAt: null,
-      availableBoostsCount: 0,
-      customBadge: null,
-      purchasedBookIds: [],
-      earnings: 0,
-      walletBalance: 40,
-      themePreference: 'light'
-    },
-    {
-      id: 'fdQnTuqyaOB9KTRt4Euhr10',
-      email: 'antonioleesilvalima@gmail.com',
-      displayName: 'Antonio Lee Silva',
-      photoURL: '',
-      subscriptionPlan: 'ruby',
-      subscriptionExpiresAt: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
-      availableBoostsCount: 5,
-      customBadge: 'silver',
-      purchasedBookIds: ['demo1', 'demo2'],
-      earnings: 0,
-      walletBalance: 85,
-      themePreference: 'dark'
-    },
-    {
-      id: 'RWvfPbsKOOWYzXONe5dq7',
-      email: 'aespaminhasbebes@gmail.com',
-      displayName: 'Ana Espa',
-      photoURL: '',
-      subscriptionPlan: 'silver',
-      subscriptionExpiresAt: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString(),
-      availableBoostsCount: 1,
-      customBadge: 'bronze',
-      purchasedBookIds: [],
-      earnings: 0,
-      walletBalance: 50,
-      themePreference: 'dark'
-    },
-    {
-      id: 'Lcc6q8tXWaTWrIe6nnwiCo1q',
-      email: 'homemaranhacalvo@hotmail.com',
-      displayName: 'Homem Aranha Calvo',
-      photoURL: '',
-      subscriptionPlan: 'diamond',
-      subscriptionExpiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
-      availableBoostsCount: 8,
-      customBadge: 'diamond',
-      purchasedBookIds: [],
-      earnings: 0,
-      walletBalance: 150,
-      themePreference: 'dark'
-    },
-    {
-      id: 'HV8xoNC93iWJuNyRUb5TYK',
-      email: 'thorcaelho@hotmail.com',
-      displayName: 'Thor Coelho',
-      photoURL: '',
-      subscriptionPlan: null,
-      subscriptionExpiresAt: null,
-      availableBoostsCount: 0,
-      customBadge: null,
-      purchasedBookIds: [],
-      earnings: 0,
-      walletBalance: 15,
-      themePreference: 'dark'
-    }
-  ];
-
-  const existingIndex = defaults.findIndex(
-    (d) => d.id === currentUserId || d.email.toLowerCase() === currentUserEmail.toLowerCase()
-  );
-  if (existingIndex !== -1) {
-    defaults[existingIndex] = {
-      ...defaults[existingIndex],
-      id: currentUserId,
-      email: currentUserEmail,
-      displayName: currentDisplayName,
-      photoURL: auth.currentUser?.photoURL || ''
-    };
-  }
-
-  return defaults;
+  const user = auth.currentUser;
+  const base: UserProfile = {id: userId, subscriptionPlan:null, subscriptionExpiresAt:null, availableBoostsCount:0, customBadge:null, purchasedBookIds:[], earnings:0, walletBalance:0};
+  if (!user || user.uid !== userId) return base;
+  const ref = profileRef(userId);
+  const saved = await getDocFromServer(ref);
+  const name = displayName || user.displayName || 'Leitor';
+  if (!saved.exists()) await setDoc(ref, {}, {merge:true});
+  return {...base, email:user.email || email, displayName:name, ...saved.data()};
 }
 
 export async function fetchAllUserProfilesFirestore(): Promise<UserProfile[]> {
-  try {
-    const res = await fetch('/api/db/users');
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
-    const list = await res.json() as UserProfile[];
-
-    if (list.length === 0) {
-      const defaults = getFallbackProfiles();
-      localStorage.setItem('readerbook_all_profiles_cache', JSON.stringify(defaults));
-      
-      for (const p of defaults) {
-        try {
-          await fetch('/api/db/users', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ profile: p }),
-          });
-        } catch (e) {
-          console.warn("Seeding user profile failed for:", p.id, e);
-        }
-      }
-      return defaults;
-    }
-
-    localStorage.setItem('readerbook_all_profiles_cache', JSON.stringify(list));
-    return list;
-  } catch (error) {
-    checkIfQuotaExceeded(error);
-    console.warn("fetchAllUserProfilesFirestore failed, returning local cache. Error:", error);
-    const cached = localStorage.getItem('readerbook_all_profiles_cache');
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      } catch (_) {}
-    }
-    
-    const defaults = getFallbackProfiles();
-    localStorage.setItem('readerbook_all_profiles_cache', JSON.stringify(defaults));
-    return defaults;
-  }
+  return auth.currentUser ? [await fetchUserProfileFirestore(auth.currentUser.uid)] : [];
 }
 
-export async function updateUserProfileFirestore(userId: string, updatedProfile: Partial<UserProfile>): Promise<void> {
-  const cacheKey = `readerbook_user_profile_cache_${userId}`;
-  try {
-    const cached = localStorage.getItem(cacheKey);
-    let currentProfile = {};
-    if (cached) {
-      try { currentProfile = JSON.parse(cached); } catch (_) {}
-    }
-    const merged = { ...currentProfile, ...updatedProfile, id: userId };
-    localStorage.setItem(cacheKey, JSON.stringify(merged));
-  } catch (_) {}
-
-  try {
-    const res = await fetch(`/api/db/users/${encodeURIComponent(userId)}/update`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ updatedProfile }),
-    });
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
-  } catch (error) {
-    console.error("Error updating user profile. Reason:", error);
-  }
+export async function updateUserProfileFirestore(userId: string, patch: Partial<UserProfile>) {
+  if (auth.currentUser?.uid !== userId) throw new Error('Perfil privado.');
+  const fields = ['displayName','photoURL','themePreference','completedBookIds','dismissedNotificationIds','bio','favoriteGenre'];
+  const data = Object.fromEntries(Object.entries(patch).filter(([k,v]) => fields.includes(k) && v !== undefined));
+  if (Object.keys(data).length) await setDoc(profileRef(userId), data, {merge:true});
 }
 
 const COMMENTS_COLLECTION = 'comments';
