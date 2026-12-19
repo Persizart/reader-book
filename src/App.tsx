@@ -1,3 +1,4 @@
+import { prepareCover } from './utils/cover';
 import { isReaderAdmin, adminAccount, verifyAdmin } from './utils/admin';
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { motion } from 'motion/react';
@@ -719,40 +720,6 @@ export default function App() {
     setIsBookModalOpen(true);
   };
 
-  const compressImageBase64 = (base64Str: string, maxWidth = 400, maxHeight = 600, quality = 0.75): Promise<string> => {
-    return new Promise((resolve) => {
-      if (!base64Str.startsWith('data:image')) {
-        resolve(base64Str);
-        return;
-      }
-      const img = new Image();
-      img.src = base64Str;
-      img.onload = () => {
-        let width = img.width;
-        let height = img.height;
-        if (width > maxWidth || height > maxHeight) {
-          const ratio = Math.min(maxWidth / width, maxHeight / height);
-          width = Math.floor(width * ratio);
-          height = Math.floor(height * ratio);
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, width, height);
-          const dataUrl = canvas.toDataURL('image/jpeg', quality);
-          resolve(dataUrl);
-        } else {
-          resolve(base64Str);
-        }
-      };
-      img.onerror = () => {
-        resolve(base64Str);
-      };
-    });
-  };
-
   const handleSaveBook = async (
     bookData: { title: string; genre: string; description: string; cover: string | null; pdfUrl?: string; chapters?: Array<{ title: string; content: string }>; isPublic?: boolean },
     shouldPromote: boolean
@@ -1132,9 +1099,9 @@ export default function App() {
                   const updatedAtStr = ensureIsoStringDate(b.updatedAt || b.dataAtualizacao, nowIso);
                   
                   let coverVal = typeof b.cover === 'string' ? b.cover : null;
-                  if (coverVal && coverVal.startsWith('data:image')) {
+                  if (coverVal && coverVal.length > 1500000 && coverVal.startsWith('data:image')) {
                     try {
-                      coverVal = await compressImageBase64(coverVal);
+                      coverVal = await prepareCover(coverVal);
                     } catch (compErr) {
                       console.warn(`Cover compression failed for ${bId}`, compErr);
                     }

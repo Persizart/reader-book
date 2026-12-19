@@ -1,3 +1,4 @@
+import { prepareCover, readCover } from '../utils/cover';
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Image, Trash2, Save, BookOpen } from 'lucide-react';
 import { Book } from '../types';
@@ -111,110 +112,28 @@ export default function BookModal({ book, onClose, onSave }: BookModalProps) {
     }
   };
 
-  const compressImage = (file: File, maxWidth = 200, maxHeight = 300, quality = 0.5): Promise<{ dataUrl: string; blob: Blob }> => {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const originalDataUrl = e.target?.result as string;
-        const img = document.createElement('img');
-        
-        img.onload = () => {
-          try {
-            const canvas = document.createElement('canvas');
-            let width = img.width;
-            let height = img.height;
-
-            if (width > height) {
-              if (width > maxWidth) {
-                height = Math.round((height * maxWidth) / width);
-                width = maxWidth;
-              }
-            } else {
-              if (height > maxHeight) {
-                width = Math.round((width * maxHeight) / height);
-                height = maxHeight;
-              }
-            }
-
-            canvas.width = width;
-            canvas.height = height;
-
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-              resolve({ dataUrl: originalDataUrl, blob: file });
-              return;
-            }
-
-            ctx.drawImage(img, 0, 0, width, height);
-            
-            const dataUrl = canvas.toDataURL('image/jpeg', quality);
-            
-            try {
-              canvas.toBlob((blob) => {
-                if (blob) {
-                  resolve({ dataUrl, blob });
-                } else {
-                  resolve({ dataUrl, blob: file });
-                }
-              }, 'image/jpeg', quality);
-            } catch (blobErr) {
-              console.warn("canvas.toBlob failed, resolving with original file:", blobErr);
-              resolve({ dataUrl, blob: file });
-            }
-          } catch (canvasErr) {
-            console.warn("Canvas compression failed, falling back to original file:", canvasErr);
-            resolve({ dataUrl: originalDataUrl, blob: file });
-          }
-        };
-
-        img.onerror = () => {
-          console.warn("Image onload failed, resolving with original file");
-          resolve({ dataUrl: originalDataUrl, blob: file });
-        };
-
-        img.src = originalDataUrl;
-      };
-
-      reader.onerror = () => {
-        console.warn("FileReader failed, resolving empty error state");
-        resolve({ dataUrl: '', blob: file });
-      };
-
-      reader.readAsDataURL(file);
-    });
-  };
+  const coverRequest = useRef(0);
 
   const handleFileUpload = async (file: File) => {
-    if (!file) return;
-    
+    const request = ++coverRequest.current;
     setErrorMessage('');
     setUploadingCover(true);
-    
     try {
-      const { dataUrl } = await compressImage(file);
-      if (dataUrl) {
-        setCover(dataUrl);
-      } else {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          setCover(e.target?.result as string);
-        };
-        reader.readAsDataURL(file);
+      if (!file.type.startsWith('image/')) throw new Error('Escolha um arquivo de imagem.');
+      const next = await prepareCover(await readCover(file));
+      if (coverRequest.current === request) setCover(next);
+    } catch (error) {
+      if (coverRequest.current === request) {
+        setErrorMessage(error instanceof Error && !(error instanceof DOMException) ? error.message : 'Não foi possível abrir a imagem. Tente JPG, PNG ou WebP.');
       }
-    } catch (err: any) {
-      console.error("Erro ao processar imagem:", err);
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setCover(e.target?.result as string);
-      };
-      reader.readAsDataURL(file);
     } finally {
-      setUploadingCover(false);
+      if (coverRequest.current === request) setUploadingCover(false);
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (file) handleFileUpload(file);
   };
 
@@ -230,6 +149,7 @@ export default function BookModal({ book, onClose, onSave }: BookModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadingCover || isSaving) return;
     if (!title.trim()) {
       setErrorMessage('O título da obra é obrigatório.');
       return;
@@ -317,6 +237,7 @@ export default function BookModal({ book, onClose, onSave }: BookModalProps) {
                     </div>
                   )}
                 </div>
+                <p className="mt-2 text-center text-xs text-gray-400">Ideal: 1600 × 2400 px</p>
                 <input
                   type="file"
                   ref={fileInputRef}
@@ -504,7 +425,7 @@ export default function BookModal({ book, onClose, onSave }: BookModalProps) {
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={isSaving}
+            disabled={isSaving || uploadingCover}
             id="btn-submit-book-modal"
             className={`flex items-center gap-2 font-bold text-sm py-2 px-5 rounded-lg shadow-md transition-all ${
               isSaving
