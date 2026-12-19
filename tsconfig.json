@@ -21,8 +21,8 @@
       ]
     },
     "allowImportingTsExtensions": true,
-  "noEmit": true
-},
-"include": ["src"],
-"exclude": ["functions", "node_modules", "dist"]
-  }
+    "noEmit": true
+  },
+  "include": ["src", "registry"],
+  "exclude": ["functions", "node_modules", "dist"]
+}

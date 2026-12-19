@@ -3,5 +3,6 @@
   "description": "Uma plataforma literária de alta sofisticação para ler e organizar seus próprios livros de forma elegante.",
   "requestFramePermissions": [],
   "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]
 }

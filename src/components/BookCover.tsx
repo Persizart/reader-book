@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Book } from '../types';
 
 interface BookCoverProps {
@@ -7,11 +8,7 @@ interface BookCoverProps {
 }
 
 export default function BookCover({ book, className = '', size = 'md' }: BookCoverProps) {
-  const dimensions = {
-    sm: 'w-14 h-20 text-[8px]',
-    md: 'w-44 h-64 text-xs shadow-lg',
-    lg: 'w-48 h-72 text-sm shadow-xl',
-  };
+  const [hasError, setHasError] = useState(false);
 
   const bgThemes = [
     'from-[#5c2514] to-[#140804] border-[#e2b055]/30 text-[#f6ebd4]',
@@ -24,20 +21,35 @@ export default function BookCover({ book, className = '', size = 'md' }: BookCov
   const index = book.id.charCodeAt(book.id.length - 1 || 0) % bgThemes.length;
   const themeClass = bgThemes[index];
 
-  if (book.cover) {
+  // Dynamically resolve size and spacing properties to avoid conflicting classes (e.g. w-44 vs w-full)
+  const hasWidth = className.split(' ').some(c => c.startsWith('w-') || c.startsWith('max-w-') || c.startsWith('min-w-') || c.includes(':w-'));
+  const hasHeight = className.split(' ').some(c => c.startsWith('h-') || c.startsWith('max-h-') || c.startsWith('min-h-') || c.includes(':h-'));
+  const hasRounded = className.split(' ').some(c => c.startsWith('rounded-') || c.includes(':rounded-'));
+  const hasShadow = className.split(' ').some(c => c.split('-')[0] === 'shadow' || c.includes(':shadow'));
+
+  const finalWidth = hasWidth ? '' : (size === 'sm' ? 'w-14' : size === 'md' ? 'w-44' : 'w-48');
+  const finalHeight = hasHeight ? '' : (size === 'sm' ? 'h-20' : size === 'md' ? 'h-64' : 'h-72');
+  const finalRounded = hasRounded ? '' : 'rounded-md';
+  const finalShadow = hasShadow ? '' : (size === 'sm' ? 'shadow-sm' : size === 'md' ? 'shadow-lg' : 'shadow-xl');
+  const textClass = size === 'sm' ? 'text-[8px]' : size === 'md' ? 'text-xs' : 'text-sm';
+  
+  const resolvedClasses = `${finalWidth} ${finalHeight} ${finalRounded} ${finalShadow} ${textClass}`;
+
+  if (book.cover && !hasError) {
     return (
       <img
         src={book.cover}
         alt={book.title}
         referrerPolicy="no-referrer"
-        className={`object-cover rounded-md shadow-md hover:brightness-105 transition-all select-none ${dimensions[size]} ${className}`}
+        onError={() => setHasError(true)}
+        className={`object-cover bg-[#0F1115] hover:brightness-105 transition-all select-none ${resolvedClasses} ${className}`}
       />
     );
   }
 
   return (
     <div
-      className={`relative select-none rounded-md bg-gradient-to-b border border-solid flex flex-col justify-between p-4 font-serif text-center overflow-hidden transition-all duration-300 group-hover:scale-[1.03] ${dimensions[size]} ${themeClass} ${className}`}
+      className={`relative select-none bg-gradient-to-b border border-solid flex flex-col justify-between p-4 font-serif text-center overflow-hidden transition-all duration-300 group-hover:scale-[1.03] ${resolvedClasses} ${themeClass} ${className}`}
     >
       <div className="absolute inset-2 border border-current opacity-10 rounded"></div>
       

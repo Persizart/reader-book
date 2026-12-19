@@ -2,19 +2,100 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #E2E8F0;
-  --color-paper: #0A0B0D;
-  --color-parchment: #0F1115;
+  --color-ink: var(--color-ink-value, #E2E8F0);
+  --color-paper: var(--color-paper-value, #0A0B0D);
+  --color-parchment: var(--color-parchment-value, #0F1115);
   --color-gold-custom: #CBB26A;
   --color-gold-light: #e2b055;
   --color-rust: #CBB26A;
-  --color-muted-custom: #A0AEC0;
-  --color-border-custom: #2D3139;
-  --color-card-custom: #1A1D23;
+  --color-muted-custom: var(--color-muted-value, #A0AEC0);
+  --color-border-custom: var(--color-border-value, #2D3139);
+  --color-card-custom: var(--color-card-value, #1A1D23);
 
   --font-serif: 'Playfair Display', Georgia, serif;
   --font-sans: 'DM Sans', 'Inter', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
+}
+
+:root {
+  --color-paper-value: #0A0B0D;
+  --color-ink-value: #E2E8F0;
+  --color-parchment-value: #0F1115;
+  --color-card-value: #1A1D23;
+  --color-border-value: #2D3139;
+  --color-muted-value: #A0AEC0;
+}
+
+:root.theme-dark {
+  --color-paper-value: #0A0B0D;
+  --color-ink-value: #E2E8F0;
+  --color-parchment-value: #0F1115;
+  --color-card-value: #1A1D23;
+  --color-border-value: #2D3139;
+  --color-muted-value: #A0AEC0;
+}
+
+:root.theme-oled {
+  --color-paper-value: #000000;
+  --color-ink-value: #F3F4F6;
+  --color-parchment-value: #09090b;
+  --color-card-value: #0c0c0e;
+  --color-border-value: #1E222B;
+  --color-muted-value: #9CA3AF;
+}
+
+:root.theme-sepia {
+  --color-paper-value: #F4ECCF;
+  --color-ink-value: #3E2F20;
+  --color-parchment-value: #E6DBBE;
+  --color-card-value: #FCF7E8;
+  --color-border-value: #D8CCA8;
+  --color-muted-value: #73624D;
+}
+
+:root.theme-light {
+  --color-paper-value: #F8FAFC;
+  --color-ink-value: #0F172A;
+  --color-parchment-value: #F1F5F9;
+  --color-card-value: #FFFFFF;
+  --color-border-value: #E2E8F0;
+  --color-muted-value: #64748B;
+}
+
+/* Base style mappings that force compliance on hardcoded tailwind bg and border utility classes */
+.theme-oled body, .theme-sepia body, .theme-light body {
+  background-color: var(--color-paper-value) !important;
+  color: var(--color-ink-value) !important;
+}
+
+.theme-oled .bg-\[\#07080B\], .theme-sepia .bg-\[\#07080B\], .theme-light .bg-\[\#07080B\],
+.theme-oled .bg-\[\#0A0B0D\], .theme-sepia .bg-\[\#0A0B0D\], .theme-light .bg-\[\#0A0B0D\],
+.theme-oled .bg-\[\#0A0C10\], .theme-sepia .bg-\[\#0A0C10\], .theme-light .bg-\[\#0A0C10\] {
+  background-color: var(--color-paper-value) !important;
+}
+
+.theme-oled .bg-\[\#0F1115\], .theme-sepia .bg-\[\#0F1115\], .theme-light .bg-\[\#0F1115\],
+.theme-oled .bg-\[\#12141C\], .theme-sepia .bg-\[\#12141C\], .theme-light .bg-\[\#12141C\] {
+  background-color: var(--color-parchment-value) !important;
+}
+
+.theme-oled .bg-\[\#1A1D23\], .theme-sepia .bg-\[\#1A1D23\], .theme-light .bg-\[\#1A1D23\] {
+  background-color: var(--color-card-value) !important;
+}
+
+.theme-oled .border-\[\#1E212B\], .theme-sepia .border-\[\#1E212B\], .theme-light .border-\[\#1E212B\],
+.theme-oled .border-\[\#2D3139\], .theme-sepia .border-\[\#2D3139\], .theme-light .border-\[\#2D3139\] {
+  border-color: var(--color-border-value) !important;
+}
+
+.theme-oled .text-\[\#E2E8F0\], .theme-sepia .text-\[\#E2E8F0\], .theme-light .text-\[\#E2E8F0\],
+.theme-oled .text-white, .theme-sepia .text-white, .theme-light .text-white {
+  color: var(--color-ink-value) !important;
+}
+
+.theme-oled .text-\[\#A0AEC0\], .theme-sepia .text-\[\#A0AEC0\], .theme-light .text-\[\#A0AEC0\],
+.theme-oled .text-gray-400, .theme-sepia .text-gray-400, .theme-light .text-gray-400 {
+  color: var(--color-muted-value) !important;
 }
 
 @layer base {
@@ -79,3 +160,66 @@
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-gold-custom);
 }
+
+/* Custom Cursor styles to hide native pointer when SmoothCursor is active */
+.custom-cursor-active,
+.custom-cursor-active *,
+.custom-cursor-active button,
+.custom-cursor-active a,
+.custom-cursor-active select,
+.custom-cursor-active [role="button"] {
+  cursor: none !important;
+}
+
+/* Meteors Animation styles */
+@keyframes meteor {
+  0% {
+    transform: translate(300px, -300px) rotate(-45deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-1400px, 1400px) rotate(-45deg);
+    opacity: 0;
+  }
+}
+
+.animate-meteor {
+  animation: meteor 4s linear infinite;
+}
+
+/* Immersive Reading Mode transition styles */
+header {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease, height 0.3s ease, padding 0.3s ease !important;
+}
+
+footer {
+  transition: opacity 0.3s ease, height 0.3s ease, padding 0.3s ease !important;
+}
+
+body.immersive-reading-mode header {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none !important;
+  height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+  border-bottom-width: 0 !important;
+}
+
+body.immersive-reading-mode footer {
+  opacity: 0;
+  pointer-events: none !important;
+  height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+

@@ -1,0 +1,171 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global Safety Net (Default-deny catch-all)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable safety gates and validation helpers
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'anonymous');
+    }
+
+    function isValidBook(data) {
+      return data.keys().hasAll(['title', 'genre', 'description', 'createdAt', 'updatedAt']) &&
+             data.title is string && data.title.size() <= 200 &&
+             data.genre is string && data.genre.size() <= 100 &&
+             data.description is string && data.description.size() <= 50000 &&
+             (!data.keys().hasAny(['cover']) || data.cover == null || (data.cover is string && data.cover.size() <= 2000000)) &&
+             (!data.keys().hasAny(['chapters']) || (data.chapters is list && data.chapters.size() <= 200)) &&
+             (!data.keys().hasAny(['id']) || (data.id is string && data.id.size() <= 128)) &&
+             (!data.keys().hasAny(['creatorId']) || (data.creatorId is string && data.creatorId.size() <= 128)) &&
+             (!data.keys().hasAny(['creatorName']) || (data.creatorName is string && data.creatorName.size() <= 200)) &&
+             (!data.keys().hasAny(['isPublic']) || data.isPublic is bool) &&
+             (!data.keys().hasAny(['isFeatured']) || data.isFeatured is bool) &&
+             (!data.keys().hasAny(['featuredUntil']) || (data.featuredUntil is string && data.featuredUntil.size() <= 128));
+    }
+
+    function isValidInteraction(data) {
+      return data.keys().hasAll(['id', 'userId', 'bookId', 'type', 'createdAt']) &&
+             data.keys().size() == 5 &&
+             data.id is string && data.id.size() <= 200 &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.bookId is string && data.bookId.size() <= 128 &&
+             data.type is string && (data.type == 'save' || data.type == 'favorite' || data.type == 'like') &&
+             data.createdAt is string && data.createdAt.size() <= 128;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['id', 'bookId', 'userId', 'userName', 'content', 'createdAt']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.bookId is string && data.bookId.size() <= 128 &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() <= 256 &&
+             data.content is string && data.content.size() <= 2000 &&
+             data.createdAt is string && data.createdAt.size() <= 128 &&
+             (!data.keys().hasAny(['userTitle']) || data.userTitle == null || (data.userTitle is string && data.userTitle.size() <= 128)) &&
+             (!data.keys().hasAny(['userPlan']) || data.userPlan == null || (data.userPlan is string && data.userPlan.size() <= 128));
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'title', 'content', 'createdAt']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.title is string && data.title.size() <= 200 &&
+             data.content is string && data.content.size() <= 10000 &&
+             data.createdAt is string && data.createdAt.size() <= 128 &&
+             (!('senderName' in data) || data.senderName is string) &&
+             (!('senderId' in data) || data.senderId is string);
+    }
+
+    function isAdminEmail() {
+      return isSignedIn() && 
+             request.auth.token.email != null && 
+             (request.auth.token.email == 'xandyomg@outlook.com.br' || 
+              request.auth.token.email == 'Xandyomg@outlook.com.br' ||
+              request.auth.token.email.matches('(?i)^xandyomg@outlook\\.com\\.br$'));
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['id', 'walletBalance']) &&
+             data.id is string && data.id.size() <= 128 &&
+             (!data.keys().hasAny(['email']) || data.email == null || (data.email is string && data.email.size() <= 256)) &&
+             (!data.keys().hasAny(['displayName']) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 256)) &&
+             (!data.keys().hasAny(['subscriptionPlan']) || data.subscriptionPlan == null || data.subscriptionPlan == 'silver' || data.subscriptionPlan == 'bronze' || data.subscriptionPlan == 'diamond' || data.subscriptionPlan == 'ruby') &&
+             (!data.keys().hasAny(['customBadge']) || data.customBadge == null || data.customBadge == 'silver' || data.customBadge == 'bronze' || data.customBadge == 'diamond' || data.customBadge == 'ruby') &&
+             (!data.keys().hasAny(['subscriptionExpiresAt']) || data.subscriptionExpiresAt == null || (data.subscriptionExpiresAt is string && data.subscriptionExpiresAt.size() <= 128)) &&
+             (!data.keys().hasAny(['availableBoostsCount']) || data.availableBoostsCount is int || data.availableBoostsCount is float) &&
+             (!data.keys().hasAny(['purchasedBookIds']) || data.purchasedBookIds is list) &&
+             (!data.keys().hasAny(['earnings']) || data.earnings is int || data.earnings is float) &&
+             (!data.keys().hasAny(['themePreference']) || (data.themePreference is string && data.themePreference.size() <= 128)) &&
+             (!data.keys().hasAny(['completedBookIds']) || data.completedBookIds is list) &&
+             (!data.keys().hasAny(['customTitle']) || data.customTitle == null || (data.customTitle is string && data.customTitle.size() <= 128)) &&
+             (data.walletBalance is int || data.walletBalance is float);
+    }
+
+    // Rules for the user_profiles collection
+    match /user_profiles/{userId} {
+      allow get: if isSignedIn() && (userId == request.auth.uid || isAdminEmail());
+      allow list: if isAdminEmail();
+      allow create, update: if isSignedIn() && (
+        (userId == request.auth.uid && isValidUserProfile(request.resource.data)) || 
+        (isAdminEmail() && isValidUserProfile(request.resource.data))
+      );
+    }
+
+    // Rules for the books collection
+    match /books/{bookId} {
+      allow read: if resource.data.isPublic == true || (isSignedIn() && resource.data.creatorId == request.auth.uid);
+      
+      // Allow create if signed in and valid schema representation
+      allow create: if isSignedIn() && 
+                    isValidId(bookId) && 
+                    isValidBook(request.resource.data) && 
+                    (!request.resource.data.keys().hasAny(['creatorId']) || request.resource.data.creatorId == request.auth.uid) &&
+                    request.resource.data.createdAt is string && 
+                    request.resource.data.updatedAt is string;
+                    
+      // Allow update maintaining historical consistency or restoring backups cleanly
+      allow update: if isSignedIn() && 
+                    isValidId(bookId) && 
+                    isValidBook(request.resource.data) && 
+                    (resource.data.creatorId == request.auth.uid || !resource.data.keys().hasAny(['creatorId']) || resource.data.creatorId == '') &&
+                    request.resource.data.creatorId == request.auth.uid &&
+                    request.resource.data.createdAt is string && 
+                    request.resource.data.updatedAt is string && 
+                    (!request.resource.data.keys().hasAny(['id']) || request.resource.data.id == resource.data.id);
+                    
+      // Allow delete if authenticated creator
+      allow delete: if isSignedIn() && isValidId(bookId) && resource.data.creatorId == request.auth.uid;
+    }
+
+    // Rules for the interactions collection
+    match /interactions/{interactionId} {
+      allow read: if isSignedIn();
+      
+      allow create: if isSignedIn() &&
+                    isValidId(interactionId) &&
+                    isValidInteraction(request.resource.data) &&
+                    request.resource.data.userId == request.auth.uid;
+                    
+      allow delete: if isSignedIn() &&
+                    isValidId(interactionId) &&
+                    resource.data.userId == request.auth.uid;
+    }
+
+    // Rules for the comments collection
+    match /comments/{commentId} {
+      allow read: if isSignedIn();
+      
+      allow create: if isSignedIn() &&
+                    isValidId(commentId) &&
+                    isValidComment(request.resource.data) &&
+                    request.resource.data.userId == request.auth.uid;
+                    
+      allow delete: if isSignedIn() &&
+                    isValidId(commentId) &&
+                    (resource.data.userId == request.auth.uid || 
+                     isAdminEmail() ||
+                     get(/databases/$(database)/documents/books/$(resource.data.bookId)).data.creatorId == request.auth.uid);
+    }
+
+    // Rules for the notifications collection
+    match /notifications/{notificationId} {
+      allow read: if true;
+      allow create, update: if isAdminEmail() &&
+                            isValidId(notificationId) &&
+                            isValidNotification(request.resource.data);
+      allow delete: if isAdminEmail() &&
+                    isValidId(notificationId);
+    }
+  }
+}

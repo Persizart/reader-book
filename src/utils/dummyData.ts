@@ -36,7 +36,9 @@ export const dummyBooks: Book[] = [
       }
     ],
     createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    updatedAt: new Date().toISOString(),
+    likesCount: 15,
+    viewsCount: 120
   },
   {
     id: 'demo2',
@@ -56,6 +58,26 @@ export const dummyBooks: Book[] = [
       }
     ],
     createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    updatedAt: new Date().toISOString(),
+    likesCount: 8,
+    viewsCount: 65
+  },
+  {
+    id: 'sem-saida-chestnut-springs',
+    title: 'Sem saída (Chestnut Springs)',
+    genre: 'Romance',
+    description: 'Livro da série Chestnut Springs por Elsie Silver.',
+    cover: null,
+    chapters: [
+      { title: 'Créditos', content: '<p>Título original: Hopeless...</p>', wordCount: 50 },
+      { title: '1. Beau', content: '<p>Achei que deixar meu irmão fulo da vida...</p>', wordCount: 1500 },
+      { title: '2. Bailey', content: '<p>Faz duas semanas que Beau Eaton entrou...</p>', wordCount: 1500 },
+      { title: '3. Beau', content: '<p>Cade: Você vai no casamento, né?...</p>', wordCount: 1500 }
+    ],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    isPublic: true,
+    likesCount: 0,
+    viewsCount: 0
   }
 ];

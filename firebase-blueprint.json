@@ -1,0 +1,215 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile with roles and subscription states",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The user's unique identifier"
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name"
+        },
+        "subscriptionPlan": {
+          "type": "string",
+          "description": "Premium tier. Null if basic reader"
+        },
+        "subscriptionExpiresAt": {
+          "type": "string",
+          "description": "Expiration ISO string for premium subscription"
+        },
+        "availableBoostsCount": {
+          "type": "integer",
+          "description": "Number of promotional book boosts remaining"
+        },
+        "customBadge": {
+          "type": "string",
+          "description": "Custom visual tier name indicator badge"
+        },
+        "purchasedBookIds": {
+          "type": "array",
+          "description": "IDs of books purchased"
+        },
+        "earnings": {
+          "type": "number",
+          "description": "Sellers earnings balance"
+        },
+        "walletBalance": {
+          "type": "number",
+          "description": "The current wallet balance of the user"
+        }
+      },
+      "required": ["id", "walletBalance"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "A chapter within a book",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The title of the chapter"
+        },
+        "content": {
+          "type": "string",
+          "description": "The rich content/text of the chapter"
+        },
+        "wordCount": {
+          "type": "integer",
+          "description": "The word count of the chapter"
+        }
+      },
+      "required": ["title", "content"]
+    },
+    "Book": {
+      "title": "Book",
+      "description": "A literary book on the platform",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the book"
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the book"
+        },
+        "genre": {
+          "type": "string",
+          "description": "The genre of the book"
+        },
+        "description": {
+          "type": "string",
+          "description": "The description/synopsis of the book"
+        },
+        "cover": {
+          "type": "string",
+          "description": "A base64 or URL profile cover image"
+        },
+        "chapters": {
+          "type": "array",
+          "description": "The list of chapters within the book"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the book was created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the book was updated"
+        },
+        "creatorId": {
+          "type": "string",
+          "description": "User ID of the author/creator"
+        },
+        "creatorName": {
+          "type": "string",
+          "description": "Display name of the author/creator"
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "True if published for everyone to read"
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "True if sponsored and highlighted on home screen"
+        },
+        "featuredUntil": {
+          "type": "string",
+          "description": "Featured duration expiration timestamp"
+        }
+      },
+      "required": ["title", "genre", "description", "createdAt", "updatedAt"]
+    },
+    "Interaction": {
+      "title": "Interaction",
+      "description": "User interactions with a literary book (save, favorite, or like)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Composite key unique identifier"
+        },
+        "userId": {
+          "type": "string",
+          "description": "User ID of the reader"
+        },
+        "bookId": {
+          "type": "string",
+          "description": "Book ID"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["save", "favorite", "like"],
+          "description": "Interaction type"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when interaction occurred"
+        }
+      },
+      "required": ["id", "userId", "bookId", "type", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "An announcement or update sent by an admin to members and reader community",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the announcement"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the notification update"
+        },
+        "content": {
+          "type": "string",
+          "description": "Body/content of the notification update"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the announcement was posted"
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Name of the admin sender"
+        },
+        "senderId": {
+          "type": "string",
+          "description": "User ID of the admin sender"
+        }
+      },
+      "required": ["id", "title", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/user_profiles/{userId}": {
+      "schema": "UserProfile",
+      "description": "Stores profile settings, wallets, and premium levels"
+    },
+    "/books/{bookId}": {
+      "schema": "Book",
+      "description": "The collection of literary works"
+    },
+    "/interactions/{interactionId}": {
+      "schema": "Interaction",
+      "description": "The collection of reader interactions (like, favorite, save)"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "The collection of global notification updates from admins"
+    }
+  }
+}
