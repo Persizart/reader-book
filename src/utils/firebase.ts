@@ -1,3 +1,4 @@
+import { isReaderAdmin } from './admin';
 import { initializeApp } from 'firebase/app';
 import { 
   getAuth, 
@@ -155,7 +156,7 @@ export async function fetchBookFirestore(id: string): Promise<Book | null> {
 
 async function writeBook(book: Book, create: boolean) {
   const uid = auth.currentUser?.uid;
-  if (!uid || uid !== book.creatorId) throw new Error('Somente o autor pode salvar esta obra.');
+  if (!uid || (uid !== book.creatorId && (create || !isReaderAdmin(auth.currentUser)))) throw new Error('Somente o autor pode salvar esta obra.');
   const bytes = new TextEncoder().encode(JSON.stringify(book));
   const parts = Math.ceil(bytes.length / 700000);
   if (parts > 12) throw new Error('A obra ultrapassa 8,4 MB com a capa e os anexos. Reduza os arquivos e tente novamente. Nenhum texto foi cortado.');
@@ -311,12 +312,19 @@ export async function fetchUserProfileFirestore(userId: string, email?: string, 
 }
 
 export async function fetchAllUserProfilesFirestore(): Promise<UserProfile[]> {
-  return auth.currentUser ? [await fetchUserProfileFirestore(auth.currentUser.uid)] : [];
+  if (!isReaderAdmin(auth.currentUser)) return auth.currentUser ? [await fetchUserProfileFirestore(auth.currentUser.uid)] : [];
+  const profiles = await getDocs(collection(db, 'user_profiles'));
+  return profiles.docs.map(row => ({
+    subscriptionPlan:null, subscriptionExpiresAt:null, availableBoostsCount:0,
+    customBadge:null, purchasedBookIds:[], earnings:0, walletBalance:0,
+    ...row.data(), id: row.id
+  }));
 }
 
 export async function updateUserProfileFirestore(userId: string, patch: Partial<UserProfile>) {
-  if (auth.currentUser?.uid !== userId) throw new Error('Perfil privado.');
+  if (!isReaderAdmin(auth.currentUser) && auth.currentUser?.uid !== userId) throw new Error('Perfil privado.');
   const fields = ['displayName','photoURL','themePreference','completedBookIds','dismissedNotificationIds','bio','favoriteGenre'];
+  if (isReaderAdmin(auth.currentUser)) fields.push('subscriptionPlan','subscriptionExpiresAt','customBadge','walletBalance','availableBoostsCount');
   const data = Object.fromEntries(Object.entries(patch).filter(([k,v]) => fields.includes(k) && v !== undefined));
   if (Object.keys(data).length) await setDoc(profileRef(userId), data, {merge:true});
 }

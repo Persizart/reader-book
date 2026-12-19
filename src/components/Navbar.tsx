@@ -1,3 +1,4 @@
+import { isReaderAdmin } from '../utils/admin';
 import { BookOpen, LogIn, LogOut, Megaphone, ChevronDown, Sun, Check, PenTool, Bell, Award } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { useState, useEffect, useRef } from 'react';
@@ -184,7 +185,7 @@ export default function Navbar({
           >
             <PenTool className="w-4 h-4 shrink-0 text-[#CBB26A]/80 hidden" />
             <span className="hidden sm:inline">
-              {currentUser?.emailVerified && currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br' ? 'Painel Admin' : 'Escrever'}
+              {isReaderAdmin(currentUser) ? 'Painel Admin' : 'Escrever'}
             </span>
             <ChevronDown className="w-3.5 h-3.5 text-gray-500 shrink-0" />
           </button>
@@ -365,7 +366,7 @@ export default function Navbar({
                     Configurações
                   </button>
 
-                  {currentUser?.emailVerified && currentUser.email?.toLowerCase() === 'xandyomg@outlook.com.br' && (
+                  {isReaderAdmin(currentUser) && (
                     <button
                       onClick={() => {
                         onNavigate('admin');

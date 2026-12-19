@@ -1,3 +1,4 @@
+import { isReaderAdmin, adminAccount, verifyAdmin } from './utils/admin';
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { motion } from 'motion/react';
 import { dummyBooks } from './utils/dummyData';
@@ -56,9 +57,7 @@ export default function App() {
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
   const [selectedChapterIdx, setSelectedChapterIdx] = useState<number | null>(null);
 
-  const [userRole, setUserRole] = useState<'admin' | 'leitor'>(() => {
-    return (localStorage.getItem('readerbook_user_role') as 'admin' | 'leitor') || 'leitor';
-  });
+  const userRole = isReaderAdmin(currentUser) ? 'admin' : 'leitor';
 
   const [books, setBooks] = useState<Book[]>([]);
   const [isBooksLoading, setIsBooksLoading] = useState<boolean>(true);
@@ -641,22 +640,11 @@ export default function App() {
           if (auth.currentUser !== user) return;
           setUserProfile(profile);
 
-          if (user?.emailVerified && user.email?.toLowerCase() === 'xandyomg@outlook.com.br') {
-            setUserRole('admin');
-            localStorage.setItem('readerbook_user_role', 'admin');
-          } else {
-            setUserRole('leitor');
-            localStorage.setItem('readerbook_user_role', 'leitor');
-          }
         } catch (err) {
           console.error("Erro ao buscar perfil:", err);
-          setUserRole('leitor');
-          localStorage.setItem('readerbook_user_role', 'leitor');
         }
       } else {
         setUserProfile(null);
-        setUserRole('leitor');
-        localStorage.setItem('readerbook_user_role', 'leitor');
       }
       setIsAuthLoading(false);
       loadBooks(user);
@@ -1235,8 +1223,6 @@ export default function App() {
 
   const handleLogout = async () => {
     await logOutUser();
-    setUserRole('leitor');
-    localStorage.setItem('readerbook_user_role', 'leitor');
     setIsLoginModalOpen(false);
     handleNavigate('home');
   };
@@ -1261,6 +1247,12 @@ export default function App() {
         onOpenSubscription={() => setIsSubscriptionModalOpen(true)}
         notificationCount={notificationCount}
       />
+      {currentUser && adminAccount(currentUser) && !currentUser.emailVerified && (
+        <div className="mx-auto mt-4 max-w-xl rounded-lg border border-amber-400/40 p-4 text-center" role="status">
+          <p>Confirme seu e-mail para acessar o Painel Admin. Se já confirmou, clique abaixo para atualizar o acesso.</p>
+          <button className="mt-2 rounded-lg bg-amber-300 px-4 py-2 text-black" onClick={() => verifyAdmin(currentUser)}>Confirmar acesso</button>
+        </div>
+      )}
 
 
 

@@ -1,3 +1,4 @@
+import { isReaderAdmin, adminId } from '../utils/admin';
 import { useState, useEffect } from 'react';
 import { 
   Plus, BookOpen, Trash2, Edit, Eye, FolderOpen, Globe, Lock, Star, 
@@ -56,9 +57,9 @@ export default function AdminView({
     return sum + (b.chapters || []).reduce((cSum, c) => cSum + (c.wordCount || 0), 0);
   }, 0);
 
-  const isAdmin = currentUser?.emailVerified && currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br';
+  const isAdmin = isReaderAdmin(currentUser);
   const [adminTab, setAdminTab] = useState<'dashboard' | 'works' | 'users' | 'notifications' | 'analytics' | 'comments' | 'platform_settings'>(() => {
-    return (currentUser?.emailVerified && currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br') ? 'dashboard' : 'works';
+    return (isReaderAdmin(currentUser)) ? 'dashboard' : 'works';
   });
   const [isCreateDropdownOpen, setIsCreateDropdownOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'unified' | 'tabs'>('tabs');
@@ -92,7 +93,7 @@ export default function AdminView({
     }
   });
 
-  const isAdminUser = currentUser?.emailVerified && currentUser?.email?.toLowerCase() === 'xandyomg@outlook.com.br';
+  const isAdminUser = isReaderAdmin(currentUser);
 
   useEffect(() => {
     if (isAdminUser) {
@@ -1284,7 +1285,7 @@ export default function AdminView({
           ) : filteredProfiles.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredProfiles.map((p) => {
-                const isUserAdmin = p.email?.toLowerCase() === 'xandyomg@outlook.com.br';
+                const isUserAdmin = p.id === adminId;
                 const hasPlan = !!p.subscriptionPlan;
                 
                 return (

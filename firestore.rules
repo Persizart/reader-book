@@ -4,29 +4,41 @@ service cloud.firestore {
     function owner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
+    function admin() {
+      return owner('o5WHNPDdhmhl6Dwm3ZZBAJZWvzw1') && request.auth.token.email_verified == true && request.auth.token.email == 'xandyomg@outlook.com.br';
+    }
     function readable(b) {
       return b.isPublic == true || owner(b.creatorId);
     }
     match /books/{id} {
       function valid(b) {
-        return owner(b.creatorId) && b.isPublic is bool && b.parts is int && b.parts >= 1 && b.parts <= 12 && b.version is string;
+        return b.isPublic is bool && b.parts is int && b.parts >= 1 && b.parts <= 12 && b.version is string;
       }
       allow get: if request.auth != null && resource == null;
       allow read: if readable(resource.data);
-      allow create: if valid(request.resource.data);
-      allow update: if owner(resource.data.creatorId) && valid(request.resource.data);
-      allow delete: if owner(resource.data.creatorId);
+      allow create: if owner(request.resource.data.creatorId) && valid(request.resource.data);
+      allow update: if (owner(resource.data.creatorId) || (resource.data.isPublic && admin())) && request.resource.data.creatorId == resource.data.creatorId && valid(request.resource.data);
+      allow delete: if owner(resource.data.creatorId) || (resource.data.isPublic && admin());
       match /parts/{part} {
         allow get: if readable(get(/databases/$(database)/documents/books/$(id)).data)
           && resource.data.version == get(/databases/$(database)/documents/books/$(id)).data.version;
-        allow create, update: if owner(getAfter(/databases/$(database)/documents/books/$(id)).data.creatorId)
+        function moderate() {
+          return admin() && get(/databases/$(database)/documents/books/$(id)).data.isPublic == true;
+        }
+        allow create, update: if (owner(getAfter(/databases/$(database)/documents/books/$(id)).data.creatorId) || moderate())
           && request.resource.data.payload is bytes && request.resource.data.payload.size() <= 700000;
-        allow delete: if owner(get(/databases/$(database)/documents/books/$(id)).data.creatorId);
+        allow delete: if owner(get(/databases/$(database)/documents/books/$(id)).data.creatorId) || moderate();
       }
     }
     match /user_profiles/{uid} {
+      function personal() {
+        return ['displayName','photoURL','themePreference','completedBookIds','dismissedNotificationIds','bio','favoriteGenre'];
+      }
       allow get: if owner(uid);
-      allow create, update: if owner(uid) && request.resource.data.keys().hasOnly(['displayName','photoURL','themePreference','completedBookIds','dismissedNotificationIds','bio','favoriteGenre']);
+      allow read: if admin();
+      allow create: if owner(uid) && request.resource.data.keys().hasOnly(personal());
+      allow update: if (owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(personal()))
+        || (admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subscriptionPlan','subscriptionExpiresAt','customBadge','walletBalance','availableBoostsCount']));
     }
   }
 }
