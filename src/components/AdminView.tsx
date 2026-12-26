@@ -1,4 +1,5 @@
-import { isReaderAdmin, adminId } from '../utils/admin';
+import { isReaderAdmin } from '../utils/admin';
+import AdminUsers from './AdminUsers';
 import { useState, useEffect } from 'react';
 import { 
   Plus, BookOpen, Trash2, Edit, Eye, FolderOpen, Globe, Lock, Star, 
@@ -6,7 +7,7 @@ import {
   Bell, TrendingUp, Coins, MessageSquare, Settings, Activity, CheckCircle, BarChart2,
   Download, Upload
 } from 'lucide-react';
-import { Book, FEATURES_CONFIG, UserProfile, SubscriptionPlanType } from '../types';
+import { Book, FEATURES_CONFIG, UserProfile } from '../types';
 import BookCover from './BookCover';
 import { 
   fetchAllUserProfilesFirestore, 
@@ -66,7 +67,6 @@ export default function AdminView({
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [profilesError, setProfilesError] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
   const [searchBooksQuery, setSearchBooksQuery] = useState('');
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
@@ -78,12 +78,6 @@ export default function AdminView({
   const [notifContent, setNotifContent] = useState('');
   const [isSendingNotif, setIsSendingNotif] = useState(false);
 
-  const [editingProfile, setEditingProfile] = useState<UserProfile | null>(null);
-  const [editPlan, setEditPlan] = useState<SubscriptionPlanType>(null);
-  const [editExpiryPreset, setEditExpiryPreset] = useState<'30' | '365' | 'infinite'>('365');
-  const [customBadgeName, setCustomBadgeName] = useState<SubscriptionPlanType>(null);
-  const [addFundsAmount, setAddFundsAmount] = useState<string>('50');
-  const [addBoostsAmount, setAddBoostsAmount] = useState<string>('5');
 
   const [bannerInputText, setBannerInputText] = useState(() => {
     try {
@@ -142,9 +136,11 @@ export default function AdminView({
       await updateUserProfileFirestore(targetUserId, updates);
       setProfiles(prev => prev.map(p => p.id === targetUserId ? { ...p, ...updates } : p));
       showFeedback('Perfil do leitor atualizado com sucesso no Firestore!');
+      return true;
     } catch (err) {
       console.error("Erro ao gerenciar usuário:", err);
       alert("Falha ao salvar as alterações no banco de dados.");
+      return false;
     }
   };
 
@@ -169,81 +165,6 @@ export default function AdminView({
       console.error(err);
     }
   };
-
-  const handleGrantSelfPremium = async () => {
-    if (!currentUser) return;
-    const stats: Partial<UserProfile> = {
-      subscriptionPlan: 'diamond',
-      customBadge: 'diamond',
-      subscriptionExpiresAt: '2099-12-31T23:59:59.000Z',
-      availableBoostsCount: 99,
-      walletBalance: 1000,
-    };
-    await handleUpdateProfile(currentUser.uid, stats);
-    showFeedback('Parabéns! Sua conta administrativa xandyomg@outlook.com.br foi ativada como VIP Diamante Vitalício! ✨');
-    setTimeout(() => {
-      window.location.reload();
-    }, 1500);
-  };
-
-  const openEditModal = (p: UserProfile) => {
-    setEditingProfile(p);
-    setEditPlan(p.subscriptionPlan || null);
-    setCustomBadgeName(p.customBadge || null);
-    setEditExpiryPreset(p.subscriptionExpiresAt?.includes('2099') ? 'infinite' : '365');
-    setAddFundsAmount('50');
-    setAddBoostsAmount('5');
-  };
-
-  const saveProfileEdits = async () => {
-    if (!editingProfile) return;
-
-    let expiresAt: string | null = null;
-    if (editPlan) {
-      const d = new Date();
-      if (editExpiryPreset === '30') {
-        d.setDate(d.getDate() + 30);
-        expiresAt = d.toISOString();
-      } else if (editExpiryPreset === '365') {
-        d.setDate(d.getDate() + 365);
-        expiresAt = d.toISOString();
-      } else {
-        expiresAt = '2099-12-31T23:59:59.000Z';
-      }
-    }
-
-    const updates: Partial<UserProfile> = {
-      subscriptionPlan: editPlan,
-      subscriptionExpiresAt: expiresAt,
-      customBadge: customBadgeName,
-      walletBalance: (editingProfile.walletBalance || 0) + (parseFloat(addFundsAmount) || 0),
-      availableBoostsCount: (editingProfile.availableBoostsCount || 0) + (parseInt(addBoostsAmount, 10) || 0)
-    };
-
-    await handleUpdateProfile(editingProfile.id, updates);
-    setEditingProfile(null);
-  };
-
-  const formatDateBR = (isoStr?: string | null) => {
-    if (!isoStr) return 'Sem Assinatura';
-    try {
-      const d = new Date(isoStr);
-      if (d.getFullYear() > 2090) return 'Vitalício (Sem validade)';
-      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    } catch {
-      return 'Formato inválido';
-    }
-  };
-
-  const filteredProfiles = profiles.filter((p) => {
-    const term = searchQuery.toLowerCase().trim();
-    if (!term) return true;
-    return (
-      (p.id && p.id.toLowerCase().includes(term)) ||
-      (p.email && p.email.toLowerCase().includes(term)) ||
-      (p.displayName && p.displayName.toLowerCase().includes(term))
-    );
-  });
 
   const baseAdminBooks = isAdmin && filterAllBooksActive ? books : myBooks;
   const filteredAdminBooks = baseAdminBooks.filter((b) => {
@@ -522,23 +443,23 @@ export default function AdminView({
 
   return (
     <div className="w-full bg-[#0E1015] min-h-screen text-[#E2E8F0] animate-fade-in font-sans pb-12" id="admin-dashboard-container">
-      <div className="bg-[#050037] text-white flex flex-col sm:flex-row items-center justify-between px-6 py-3.5 text-sm select-none border-b border-purple-900 shadow-md">
-        <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
-          <span className="font-bold bg-[#4b3a15] py-1.5 px-4 rounded text-xs border border-purple-800/60 font-serif tracking-wider uppercase text-white shadow-sm shrink-0">
+      <div className="bg-[#191816] text-white flex flex-col lg:flex-row items-center justify-between px-6 py-3.5 text-sm select-none border-b border-[#423a2c] border-t">
+        <div className="flex flex-col lg:flex-row items-center gap-4 w-full sm:w-auto">
+          <span className="font-bold bg-[#cbb26a] py-1.5 px-4 rounded text-xs tracking-wide uppercase text-[#141210] shadow-sm shrink-0">
             {isAdmin ? 'Painel Admin' : 'Painel do Escritor'}
           </span>
           <div className="flex flex-wrap items-center justify-center gap-1 font-sans font-semibold">
             {isAdmin && (
               <button 
                 onClick={() => { setAdminTab('dashboard'); }} 
-                className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'dashboard' ? 'bg-[#4b3a15] shadow-inner text-white' : 'text-purple-200 hover:text-white hover:bg-white/5'}`}
+                className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'dashboard' ? 'bg-[#cbb26a] text-[#141210]' : 'text-zinc-200 hover:text-white hover:bg-white/5'}`}
               >
                 Dashboard
               </button>
             )}
             <button 
               onClick={() => { setAdminTab('works'); }} 
-              className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'works' ? 'bg-[#4b3a15] shadow-inner text-white' : 'text-purple-200 hover:text-white hover:bg-white/5'}`}
+              className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'works' ? 'bg-[#cbb26a] text-[#141210]' : 'text-zinc-200 hover:text-white hover:bg-white/5'}`}
             >
               {isAdmin ? 'Obras (Páginas)' : 'Minhas histórias'}
             </button>
@@ -546,25 +467,25 @@ export default function AdminView({
               <>
                 <button 
                   onClick={() => { setAdminTab('notifications'); }} 
-                  className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'notifications' ? 'bg-[#4b3a15] shadow-inner text-white' : 'text-purple-200 hover:text-white hover:bg-white/5'}`}
+                  className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'notifications' ? 'bg-[#cbb26a] text-[#141210]' : 'text-zinc-200 hover:text-white hover:bg-white/5'}`}
                 >
                   Posts (Notícias)
                 </button>
                 <button 
                   onClick={() => { setAdminTab('users'); }} 
-                  className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'users' ? 'bg-[#4b3a15] shadow-inner text-white' : 'text-purple-200 hover:text-white hover:bg-white/5'}`}
+                  className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'users' ? 'bg-[#cbb26a] text-[#141210]' : 'text-zinc-200 hover:text-white hover:bg-white/5'}`}
                 >
                   CRM Usuários
                 </button>
                 <button 
                   onClick={() => { setAdminTab('comments'); }} 
-                  className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'comments' ? 'bg-[#4b3a15] shadow-inner text-white' : 'text-purple-200 hover:text-white hover:bg-white/5'}`}
+                  className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'comments' ? 'bg-[#cbb26a] text-[#141210]' : 'text-zinc-200 hover:text-white hover:bg-white/5'}`}
                 >
                   Comentários
                 </button>
                 <button 
                   onClick={() => { setAdminTab('platform_settings'); }} 
-                  className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'platform_settings' ? 'bg-[#4b3a15] shadow-inner text-white' : 'text-purple-200 hover:text-white hover:bg-white/5'}`}
+                  className={`px-3 py-1.5 rounded text-xs transition-all duration-200 cursor-pointer ${adminTab === 'platform_settings' ? 'bg-[#cbb26a] text-[#141210]' : 'text-zinc-200 hover:text-white hover:bg-white/5'}`}
                 >
                   Ajustes
                 </button>
@@ -572,10 +493,10 @@ export default function AdminView({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-3 text-xs font-sans mt-2 sm:mt-0 text-purple-200 self-end sm:self-center">
+        <div className="flex items-center gap-3 text-xs font-sans mt-2 lg:mt-0 text-zinc-200 self-end lg:self-center">
           <span>Olá, <strong className="text-white font-bold">{currentUser?.displayName || currentUser?.email || 'Autor'}</strong></span>
-          <span className="text-purple-400">|</span>
-          <button onClick={() => window.location.reload()} className="text-purple-250 hover:text-white font-bold cursor-pointer underline decoration-dotted transition-all">
+          <span className="text-zinc-500">|</span>
+          <button onClick={() => window.location.reload()} className="text-zinc-200 hover:text-white font-bold cursor-pointer underline decoration-dotted transition-all">
             Atualizar Painel
           </button>
         </div>
@@ -628,13 +549,9 @@ export default function AdminView({
         </div>
       </div>
 
-      <div className="bg-[#E4E4E7] py-2 px-8 text-xs text-gray-700 font-sans font-semibold border-b border-gray-300 text-left shadow-sm">
-        <span>Dashboard / {adminTab.charAt(0).toUpperCase() + adminTab.slice(1)}</span>
-      </div>
-
-      <div className="w-full max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-6 p-6">
+      <div className={adminTab === 'users' ? "w-full max-w-[1320px] mx-auto px-4 sm:px-6 py-6" : "w-full max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-6 p-6"}>
         
-        <div className="space-y-6">
+        {adminTab !== "users" && <div className="space-y-6">
           <div className="bg-[#12141C] border border-[#2D3139]/70 rounded-lg shadow-md overflow-hidden text-left font-sans select-none">
             {isAdmin && (
               <button 
@@ -734,9 +651,9 @@ export default function AdminView({
               </div>
             </div>
           )}
-        </div>
+        </div>}
 
-        <div className="md:col-span-3 space-y-6">
+        <div className={adminTab === "users" ? "space-y-4" : "md:col-span-3 space-y-6"}>
           {actionSuccess && (
             <div className="bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 rounded-xl p-4 flex items-center gap-2.5 text-xs animate-bounce select-none">
               <Check className="w-5 h-5 text-emerald-400 shrink-0" />
@@ -1221,170 +1138,8 @@ export default function AdminView({
       )}
 
       {((viewMode === 'unified') || (adminTab === 'users')) && isAdminUser && (
-        <section className={`space-y-6 scroll-mt-6 ${viewMode === 'unified' ? "pt-6 mt-6 border-t border-[#2D3139]/40" : ""}`} id="unified-users">
-          {viewMode === 'unified' && (
-            <div className="flex items-center gap-2 pt-2 text-left">
-              <Shield className="w-5 h-5 text-[#CBB26A]" />
-              <h3 className="font-serif text-lg font-bold text-white m-0">CRM Premium & Membros do Clube</h3>
-            </div>
-          )}
-          <div className="p-5 rounded-2xl bg-gradient-to-r from-yellow-950/40 to-slate-900 border border-[#CBB26A]/30 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div className="max-w-2xl">
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="p-1 rounded bg-[#CBB26A] text-[#0A0B0D]">
-                  <Shield className="w-4 h-4" />
-                </span>
-                <span className="font-sans font-bold text-xs tracking-wider text-[#CBB26A] uppercase">Administrador: xandyomg@outlook.com.br</span>
-              </div>
-              <h3 className="font-serif text-lg font-bold text-white">Privilégios Administrativos Disponibilizados</h3>
-              <p className="text-[11px] text-[#A0AEC0] leading-relaxed mt-1">
-                Como proprietário do portal literário, você pode conceder ou anular instantaneamente privilégios Premium, adicionar saldos nas carteiras digitais de qualquer leitor, e conceder boosts promocionais de exibição.
-              </p>
-            </div>
-            <button
-              onClick={handleGrantSelfPremium}
-              className="w-full md:w-auto bg-[#CBB26A] hover:bg-[#b59e5e] text-[#0A0B0D] font-bold text-xs py-2 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-glow hover:scale-[1.02] cursor-pointer"
-            >
-              <Award className="w-3.5 h-3.5 text-black" />
-              <span>Dar Diamante Vitalício a Mim Mesmo</span>
-            </button>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
-            <div className="relative w-full sm:max-w-md">
-              <Search className="absolute left-3 top-3 w-4 h-4 text-gray-500" />
-              <input
-                type="text"
-                placeholder="Filtrar por e-mail, nome de exibição ou ID..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-[#12141C] border border-[#2D3139] text-xs text-white rounded-xl focus:border-[#CBB26A] focus:ring-1 focus:ring-[#CBB26A] outline-none"
-              />
-            </div>
-            
-            <button
-              onClick={loadAllProfiles}
-              disabled={loadingProfiles}
-              className="w-full sm:w-auto py-2 px-4 bg-[#1C1E26] hover:bg-[#252833] border border-[#2D3139]/70 rounded-xl text-xs font-semibold text-stone-200 transition-all cursor-pointer flex items-center justify-center gap-1"
-            >
-              <span>{loadingProfiles ? 'Sincronizando...' : 'Atualizar Lista'}</span>
-            </button>
-          </div>
-
-          {profilesError && (
-            <div className="p-4 bg-red-950/20 border border-red-500/20 text-red-200 text-xs rounded-xl">
-              {profilesError}
-            </div>
-          )}
-
-          {loadingProfiles ? (
-            <div className="text-center py-16">
-              <div className="w-7 h-7 border-2 border-[#CBB26A] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-              <p className="text-xs text-gray-400">Varrendo tabelas de perfis no Cloud Firestore...</p>
-            </div>
-          ) : filteredProfiles.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredProfiles.map((p) => {
-                const isUserAdmin = p.id === adminId;
-                const hasPlan = !!p.subscriptionPlan;
-                
-                return (
-                  <div 
-                    key={p.id}
-                    className="bg-[#12141C] border border-[#2D3139]/80 rounded-2xl p-4 flex flex-col justify-between hover:border-[#CBB26A]/30 transition-all shadow"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between gap-2 border-b border-[#2D3139]/30 pb-2.5">
-                        <div className="min-w-0">
-                          <p className="font-serif font-bold text-sm text-white truncate max-w-[200px]">
-                            {p.displayName || 'Usuário Sem Nome'}
-                          </p>
-                          <p className="text-[10px] text-gray-500 font-mono select-all truncate max-w-[190px]">
-                            {p.email || 'E-mail não registrado'}
-                          </p>
-                          <p className="text-[9px] text-gray-600 font-mono mt-0.5 truncate max-w-[190px]">
-                            ID: {p.id}
-                          </p>
-                        </div>
-
-                        <div className="flex flex-col items-end gap-1">
-                          {isUserAdmin && (
-                            <span className="bg-red-500/10 text-red-400 text-[8px] font-bold px-1.5 py-0.5 rounded border border-red-500/20 uppercase tracking-widest leading-none">
-                              Super Admin
-                            </span>
-                          )}
-                          
-                          {hasPlan ? (
-                            <span className={`text-[8px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded leading-none ${
-                              p.subscriptionPlan === 'silver' ? 'bg-slate-700 text-slate-200' :
-                              p.subscriptionPlan === 'bronze' ? 'bg-amber-800 text-amber-200' :
-                              p.subscriptionPlan === 'diamond' ? 'bg-[#CBB26A] text-black shadow-glow' :
-                              'bg-rose-600 text-white animate-pulse'
-                            }`}>
-                              Clube {p.subscriptionPlan}
-                            </span>
-                          ) : (
-                            <span className="bg-gray-800 text-gray-400 text-[8px] px-1.5 py-0.5 rounded leading-none">
-                              Leitor Standard
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2 bg-[#0B0D12] p-2.5 rounded-xl border border-[#2D3139]/30 text-center font-mono select-none">
-                        <div>
-                          <span className="text-[8px] text-gray-500 block">CARTEIRA</span>
-                          <span className="text-xs text-[#E2E8F0] font-bold">R$ {p.walletBalance?.toFixed(2) || '0.00'}</span>
-                        </div>
-                        <div>
-                          <span className="text-[8px] text-gray-500 block font-sans">IMPULSOS</span>
-                          <span className="text-xs text-[#CBB26A] font-bold flex items-center justify-center gap-0.5">
-                            <Zap className="w-2.5 h-2.5 fill-current" />
-                            <span>{p.availableBoostsCount || 0}</span>
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-[8px] text-gray-500 block font-sans">VENCIMENTO</span>
-                          <span className="text-[9px] text-stone-300 font-bold block truncate max-w-full">
-                            {formatDateBR(p.subscriptionExpiresAt)}
-                          </span>
-                        </div>
-                      </div>
-
-                      {p.customBadge && (
-                        <div className="flex items-center gap-1 px-2.5 py-1 bg-[#CBB26A]/5 rounded-lg border border-[#CBB26A]/20 text-[9px] text-[#CBB26A] font-medium leading-tight">
-                          <Award className="w-3.5 h-3.5 text-[#CBB26A] shrink-0" />
-                          <span>Distintivo Ativo: <span className="font-extrabold uppercase font-mono">{p.customBadge}</span></span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-4 pt-3.5 border-t border-[#2D3139]/40 flex gap-2">
-                      <button
-                        onClick={() => openEditModal(p)}
-                        className="w-full bg-[#1F222B] hover:bg-[#CBB26A]/20 hover:text-[#CBB26A] border border-[#2D3139] text-xs font-bold py-1.5 px-3 rounded-lg flex items-center justify-center gap-1 transition-all cursor-pointer"
-                      >
-                        <Shield className="w-3.5 h-3.5" />
-                        <span>Conceder Premium / Ajustar Controles</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="text-center py-20 border border-dashed border-[#2D3139] rounded-2xl bg-[#12141C]">
-              <Users className="w-12 h-12 text-gray-500 mx-auto mb-3" />
-              <p className="text-sm text-gray-400">Nenhum leitor registrado foi encontrado correspondente aos seus critérios.</p>
-              <button
-                onClick={loadAllProfiles}
-                className="mt-4 py-2 px-4 bg-[#CBB26A] text-[#0A0B0D] font-bold rounded-lg text-xs hover:brightness-110"
-              >
-                Atualizar banco de dados
-              </button>
-            </div>
-          )}
-        </section>
+        <AdminUsers profiles={profiles} loading={loadingProfiles} error={profilesError}
+          refresh={loadAllProfiles} update={handleUpdateProfile} adminId={currentUser.uid} />
       )}
 
       {((viewMode === 'unified') || (adminTab === 'notifications')) && isAdminUser && (
@@ -1527,140 +1282,6 @@ export default function AdminView({
         </div>{" "}
       </div>{" "}
 
-      {editingProfile && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in font-sans">
-          <div className="bg-[#101217] border border-[#2D3139] rounded-2xl max-w-sm w-full p-6 text-[12px] space-y-4 shadow-2xl relative">
-            <button
-              onClick={() => setEditingProfile(null)}
-              className="absolute top-4 right-4 p-1 hover:bg-white/5 rounded-lg text-gray-500 hover:text-white"
-            >
-              <X className="w-4.5 h-4.5" />
-            </button>
-
-            <div className="border-b border-[#2D3139]/60 pb-3">
-              <span className="text-[10px] uppercase tracking-widest text-[#CBB26A] font-bold block mb-0.5">Gerenciador de Assinatura</span>
-              <h4 className="text-white font-serif text-base font-bold truncate">{editingProfile.displayName || 'Sem nome'}</h4>
-              <p className="text-[10px] text-gray-400 truncate">{editingProfile.email || 'UID: ' + editingProfile.id}</p>
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-gray-300 font-bold uppercase tracking-wider text-[9px]">Ativar Plano Premium</label>
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { id: null, label: 'Standard (Sem)' },
-                  { id: 'bronze', label: 'Bronze' },
-                  { id: 'silver', label: 'Silver' },
-                  { id: 'diamond', label: 'Diamond' },
-                  { id: 'ruby', label: 'Ruby' }
-                ].map((tier) => (
-                  <button
-                    key={tier.id as any}
-                    onClick={() => {
-                      setEditPlan(tier.id as any);
-                      setCustomBadgeName(tier.id as any);
-                    }}
-                    className={`p-2.5 rounded-lg border text-left flex items-center justify-between font-bold leading-none ${
-                      editPlan === tier.id 
-                        ? 'bg-[#CBB26A]/20 border-[#CBB26A] text-[#CBB26A]' 
-                        : 'bg-[#14161F] border-[#2D3139]/80 text-gray-300 hover:border-gray-500'
-                    }`}
-                  >
-                    <span>{tier.label}</span>
-                    {editPlan === tier.id && <Check className="w-3.5 h-3.5 text-[#CBB26A]" />}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {editPlan && (
-              <div className="space-y-1.5 animate-fade-in">
-                <label className="block text-gray-300 font-bold uppercase tracking-wider text-[9px]">Expiração da Assinatura</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { key: '30', label: '+30 Dias' },
-                    { key: '365', label: '+1 Ano' },
-                    { key: 'infinite', label: 'Vitalício' }
-                  ].map((preset) => (
-                    <button
-                      key={preset.key}
-                      onClick={() => setEditExpiryPreset(preset.key as any)}
-                      className={`py-1.5 px-2.5 rounded-lg border text-center font-bold text-[10px] ${
-                        editExpiryPreset === preset.key 
-                          ? 'bg-[#CBB26A]/20 border-[#CBB26A] text-[#CBB26A]' 
-                          : 'bg-[#14161F] border-[#2D3139]/80 text-gray-400 hover:border-gray-500'
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label className="block text-gray-300 font-bold uppercase tracking-wider text-[9px]">Conceder Crachá / Distintivo Ativo</label>
-              <select
-                value={customBadgeName || ''}
-                onChange={(e) => setCustomBadgeName((e.target.value || null) as any)}
-                className="w-full bg-[#14161F] border border-[#2D3139]/85 p-2 rounded-xl text-xs text-white outline-none focus:border-[#CBB26A]"
-              >
-                <option value="">Sem crachá de exibição</option>
-                <option value="bronze">Bronze Badge</option>
-                <option value="silver">Silver Badge</option>
-                <option value="diamond">Diamond Badge</option>
-                <option value="ruby">Ruby VIP Badge</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div className="space-y-1.5">
-                <label className="block text-gray-300 font-bold uppercase tracking-wider text-[9px]">Adicionar Saldo (R$)</label>
-                <div className="relative">
-                  <DollarSign className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-gray-400" />
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="0.00"
-                    value={addFundsAmount}
-                    onChange={(e) => setAddFundsAmount(e.target.value)}
-                    className="w-full bg-[#14161F] border border-[#2D3139]/85 pl-7 pr-2.5 py-1.5 rounded-xl text-center text-xs text-white outline-none focus:border-[#CBB26A]"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-gray-300 font-bold uppercase tracking-wider text-[9px]">Oferecer Impulsos (Boosts)</label>
-                <div className="relative">
-                  <Zap className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-gray-400" />
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="0"
-                    value={addBoostsAmount}
-                    onChange={(e) => setAddBoostsAmount(e.target.value)}
-                    className="w-full bg-[#14161F] border border-[#2D3139]/85 pl-7 pr-2.5 py-1.5 rounded-xl text-center text-xs text-white outline-none focus:border-[#CBB26A]"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex gap-2.5 pt-3 border-t border-[#2D3139]/50 select-none">
-              <button
-                onClick={() => setEditingProfile(null)}
-                className="flex-1 py-1.5 rounded-xl bg-gray-800 text-gray-300 hover:text-white transition cursor-pointer font-bold duration-200"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={saveProfileEdits}
-                className="flex-1 py-1.5 rounded-xl bg-[#CBB26A] hover:bg-[#b59e5e] text-[#0A0B0D] font-bold transition cursor-pointer shadow-glow duration-200"
-              >
-                Confirmar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
