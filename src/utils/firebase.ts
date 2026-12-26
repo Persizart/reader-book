@@ -308,16 +308,28 @@ export async function fetchUserProfileFirestore(userId: string, email?: string, 
   const saved = await getDocFromServer(ref);
   const name = displayName || user.displayName || 'Leitor';
   if (!saved.exists()) await setDoc(ref, {}, {merge:true});
-  return {...base, email:user.email || email, displayName:name, ...saved.data()};
+  // Keep the private profile in sync with Auth, including older accounts.
+  // A pending rules deployment must not prevent users from signing in.
+  if ((saved.data()?.email ?? null) !== user.email && auth.currentUser?.uid === userId) {
+    try {
+      await updateDoc(ref, {email: user.email});
+    } catch {
+      console.warn('Sincronização de e-mail pendente. Nova tentativa no próximo acesso.');
+    }
+  }
+  return {...base, displayName:name, ...saved.data(), email:user.email || email};
 }
 
 export async function fetchAllUserProfilesFirestore(): Promise<UserProfile[]> {
   if (!isReaderAdmin(auth.currentUser)) return auth.currentUser ? [await fetchUserProfileFirestore(auth.currentUser.uid)] : [];
+  const admin = auth.currentUser!;
   const profiles = await getDocs(collection(db, 'user_profiles'));
+  if (auth.currentUser !== admin || !isReaderAdmin(admin)) return [];
   return profiles.docs.map(row => ({
     subscriptionPlan:null, subscriptionExpiresAt:null, availableBoostsCount:0,
     customBadge:null, purchasedBookIds:[], earnings:0, walletBalance:0,
-    ...row.data(), id: row.id
+    ...row.data(), id: row.id,
+    email: row.id === admin.uid ? admin.email || undefined : row.data().email || undefined
   }));
 }
 

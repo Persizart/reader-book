@@ -721,7 +721,7 @@ export default function AdminView({
                       {profiles.slice(0, 5).map((p, idx) => (
                         <tr key={p.id || idx} className="hover:bg-white/5 transition-colors">
                           <td className="py-2.5 px-4 font-semibold text-white">{p.displayName || 'Anon Leitor'}</td>
-                          <td className="py-2.5 px-4 text-gray-400 font-mono text-[11px]">{p.email || 'N/A'}</td>
+                          <td className="py-2.5 px-4 text-gray-400 font-mono text-[11px]">{p.email || 'E-mail indisponível'}</td>
                           <td className="py-2.5 px-4">
                             <span className="bg-purple-950/40 text-purple-300 text-[9px] font-bold px-2 py-0.5 rounded border border-purple-500/20 uppercase tracking-wider">
                               {p.subscriptionPlan ? p.subscriptionPlan : 'Free'}

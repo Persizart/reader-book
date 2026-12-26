@@ -150,7 +150,7 @@ function Editor({
           <details>
             <summary>Distintivo e identificação</summary>
             <p>
-              {p.email || 'E-mail não registrado'} · {p.id}
+              {p.email || 'E-mail indisponível'} · {p.id}
             </p>
             <label>
               Distintivo
@@ -360,6 +360,7 @@ export default function AdminUsers({
                     <span>{name[0].toUpperCase()}</span>
                     <div>
                       <strong>{name}</strong>
+                      <p>{p.email || 'E-mail indisponível'}</p>
                       <p>{p.id === adminId ? 'Super admin' : 'Leitor'}</p>
                     </div>
                   </div>

@@ -34,10 +34,14 @@ service cloud.firestore {
       function personal() {
         return ['displayName','photoURL','themePreference','completedBookIds','dismissedNotificationIds','bio','favoriteGenre'];
       }
+      function syncEmail() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email'])
+          && request.resource.data.email == request.auth.token.get('email', null);
+      }
       allow get: if owner(uid);
       allow read: if admin();
       allow create: if owner(uid) && request.resource.data.keys().hasOnly(personal());
-      allow update: if (owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(personal()))
+      allow update: if (owner(uid) && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(personal()) || syncEmail()))
         || (admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subscriptionPlan','subscriptionExpiresAt','customBadge','walletBalance','availableBoostsCount']));
     }
   }
